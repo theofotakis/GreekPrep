@@ -455,6 +455,12 @@
             <button type="button" class="switch" id="snack-toggle" aria-pressed="true" aria-label="Σνακ στο πλάνο"></button>
           </div>
         </div>
+        <div class="field">
+          <div class="toggle-row">
+            <div><b>Μαγειρεύω 2–3 φορές την εβδομάδα</b><span>Μεσημεριανό & βραδινό σε τάπερ για 2–3 ημέρες, όχι νέο φαγητό κάθε μέρα</span></div>
+            <button type="button" class="switch" id="batch-toggle" aria-pressed="false" aria-label="Batch μαγείρεμα"></button>
+          </div>
+        </div>
         <p class="error" id="form-error" role="alert"></p>
       </div>
 
@@ -652,6 +658,7 @@ var DAYS = ["Δευτέρα","Τρίτη","Τετάρτη","Πέμπτη","Πα�
 var state = {
   step: 1,
   snack: true,
+  batch: false,
   target: null,
   ratings: {},        // id -> "like" | "dislike" | "skip"
   history: [],        // ids in rating order, for undo
@@ -912,7 +919,13 @@ function generatePlan(){
   var perSlot = {};
   slots().forEach(function(slot){
     var res = poolFor(slot);
-    perSlot[slot] = pickSequence(res.pool, 7);
+    if (state.batch && (slot === "lunch" || slot === "dinner")){
+      var picks = pickSequence(res.pool, 3);
+      var blocks = slot === "lunch" ? [0,0,1,1,2,2,2] : [0,1,1,2,2,0,0];
+      perSlot[slot] = blocks.map(function(b){ return picks[b % picks.length]; });
+    } else {
+      perSlot[slot] = pickSequence(res.pool, 7);
+    }
     if (res.usedNeutral) noteParts.push(MEALS[slot].label.toLowerCase());
   });
   state.plan = DAYS.map(function(_, d){
@@ -976,7 +989,9 @@ function renderPlan(){
       var s = t.scale;
       html += '<div class="meal-row"><div class="meal-top">'
         + '<span class="meal-label">'+MEALS[slot].label+'</span>'
-        + '<div class="meal-main"><div class="meal-name">'+esc(r.name)+' <span class="portion">μερίδα ×'+fmt1(s)+'</span></div>'
+        + '<div class="meal-main"><div class="meal-name">'+esc(r.name)+' <span class="portion">μερίδα ×'+fmt1(s)+'</span>'
+        + (state.batch && d>0 && (slot==="lunch"||slot==="dinner") && state.plan[d-1].meals[slot]===day.meals[slot] ? ' <span class="portion">🍱 τάπερ από χθες</span>' : '')
+        + '</div>'
         + '<div class="meal-macros">'+fmt(r.kcal*s)+' kcal · Π '+fmt(r.p*s)+'g · Υ '+fmt(r.c*s)+'g · Λ '+fmt(r.f*s)+'g · '+esc(r.time)+'</div></div>'
         + '<button type="button" class="swap-btn" data-swap="'+d+':'+slot+'" aria-label="Ανακάτεψε '+MEALS[slot].label+' '+DAYS[d]+'">Άλλαξε</button>'
         + '</div>'
@@ -1132,6 +1147,11 @@ document.querySelectorAll('input[name="sex"], input[name="goal"]').forEach(funct
 $("snack-toggle").addEventListener("click", function(){
   state.snack = !state.snack;
   this.setAttribute("aria-pressed", state.snack ? "true" : "false");
+  state.plan = null;
+});
+$("batch-toggle").addEventListener("click", function(){
+  state.batch = !state.batch;
+  this.setAttribute("aria-pressed", state.batch ? "true" : "false");
   state.plan = null;
 });
 $("to-recipes").addEventListener("click", function(){
