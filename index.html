@@ -559,7 +559,7 @@
         <button type="button" class="btn primary" id="send-feedback">Αποστολή σχολίου</button>
         <button type="button" class="btn" id="copy-feedback">Αντιγραφή για σχόλιο</button>
       </div>
-      <p class="thanks" id="feedback-thanks">Ευχαριστούμε! Αν θες, αντέγραψε το σχόλιό σου και κόλλα το στο thread — εκεί το βλέπουμε σίγουρα.</p>
+      <p class="thanks" id="feedback-thanks">Ευχαριστούμε! Το σχόλιό σου στάλθηκε.</p>
     </div>
 
     <div class="actions">
@@ -1162,8 +1162,9 @@ $("copy-shopping").addEventListener("click", function(){
 $("send-feedback").addEventListener("click", function(){
   var text = $("feedback-text").value.trim();
   if (!text){ toast("Γράψε πρώτα τι σου λείπει."); $("feedback-text").focus(); return; }
-  $("feedback-thanks").classList.add("show");
-  toast("Ευχαριστούμε για το σχόλιο!");
+  fetch("/api/feedback", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({text:text})})
+    .then(function(r){ if(!r.ok) throw new Error("fail"); $("feedback-thanks").classList.add("show"); toast("Ευχαριστούμε για το σχόλιο!"); $("feedback-text").value=""; })
+    .catch(function(){ toast("Δεν στάλθηκε — αντέγραψέ το στο thread."); });
 });
 $("copy-feedback").addEventListener("click", function(){
   var text = $("feedback-text").value.trim();
