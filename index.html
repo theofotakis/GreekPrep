@@ -424,6 +424,15 @@
           </select>
         </div>
         <div class="field">
+          <label for="protein-per-kg">Πρωτεΐνη (g ανά kg βάρους)</label>
+          <select id="protein-per-kg">
+            <option value="1.2">1,2 — χαλαρά, χωρίς έντονη προπόνηση</option>
+            <option value="1.6">1,6 — καλή βάση για τους περισσότερους</option>
+            <option value="2" selected>2,0 — προπόνηση με βάρη / lean bulk</option>
+            <option value="2.4">2,4 — έλλειμμα με προπόνηση, κράτημα μυών</option>
+          </select>
+        </div>
+        <div class="field">
           <span class="lbl">Στόχος</span>
           <div class="goals">
             <label class="goal-card">
@@ -705,6 +714,7 @@ function readInputs(){
     height: parseFloat($("height").value),
     weight: parseFloat($("weight").value),
     activity: parseFloat($("activity").value),
+    proteinPerKg: parseFloat($("protein-per-kg").value),
     goal: goal
   };
 }
@@ -715,7 +725,7 @@ function calcTarget(){
   var bmr = 10*v.weight + 6.25*v.height - 5*v.age + (v.sex==="m" ? 5 : -161);
   var tdee = bmr * v.activity;
   var kcal = Math.max(1200, Math.round(tdee + v.goal));
-  var protein = Math.round(2 * v.weight);
+  var protein = Math.round(v.proteinPerKg * v.weight);
   var fat = Math.round(0.8 * v.weight);
   var carbs = Math.max(0, Math.round((kcal - protein*4 - fat*9) / 4));
   state.target = { bmr:Math.round(bmr), tdee:Math.round(tdee), kcal:kcal,
@@ -1112,7 +1122,7 @@ function showStep(n){
 }
 
 /* ================= Wiring ================= */
-["age","height","weight","activity"].forEach(function(id){
+["age","height","weight","activity","protein-per-kg"].forEach(function(id){
   $(id).addEventListener("input", renderTarget);
   $(id).addEventListener("change", renderTarget);
 });
