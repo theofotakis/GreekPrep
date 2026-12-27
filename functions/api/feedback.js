@@ -13,3 +13,18 @@ export async function onRequestPost(context) {
   }));
   return Response.json({ ok: true });
 }
+
+export async function onRequestGet(context) {
+  const { request, env } = context;
+  const url = new URL(request.url);
+  const key = url.searchParams.get("key") || request.headers.get("x-feedback-key");
+  if (!env.FEEDBACK_KEY || key !== env.FEEDBACK_KEY) return new Response("unauthorized", { status: 401 });
+  const list = await env.FEEDBACK.list({ limit: 1000 });
+  const items = [];
+  for (const k of list.keys) {
+    const raw = await env.FEEDBACK.get(k.name);
+    try { items.push({ id: k.name, ...JSON.parse(raw) }); } catch { items.push({ id: k.name, text: raw }); }
+  }
+  items.sort((a, b) => (b.ts || b.id).localeCompare(a.ts || a.id));
+  return Response.json({ count: items.length, items });
+}
