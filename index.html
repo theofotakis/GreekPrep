@@ -1062,6 +1062,51 @@ function shoppingItems(){
   });
   return Object.keys(map).map(function(k){ return map[k]; });
 }
+
+var PACKS = [
+  [/γιαούρτι/i, [200,500,1000], "g"],
+  [/γάλα/i, [500,1000], "ml"],
+  [/φέτα|παρμεζάνα|τυρί|cottage/i, [200,400], "g"],
+  [/τζατζίκι/i, [200,400], "g"],
+  [/ρύζι|μακαρόνια|βρώμη|φακές|κινόα|φρυγανιά/i, [500,1000], "g"],
+  [/ψωμί/i, [500], "g"],
+  [/ελαιόλαδο/i, [750,1000], "ml"],
+  [/τόνος/i, [160], "g"],
+  [/πουτίγκα/i, [200], "g"],
+  [/σάλτσα ντομάτας/i, [400], "g"],
+  [/ελιές/i, [200,370], "g"],
+  [/καρύδια/i, [200,500], "g"],
+  [/μέλι/i, [250,450], "g"],
+  [/αρακάς/i, [450,1000], "g"],
+  [/γαρίδες/i, [400,800], "g"],
+  [/ασπράδια/i, [500,1000], "g"],
+  [/whey/i, [500,1000], "g"]
+];
+function packageHint(item){
+  if (item.unit === "τεμ."){
+    if (/αυγά/i.test(item.name)){
+      var n = Math.ceil(item.qty);
+      var packs6 = Math.ceil(n/6), packs10 = Math.ceil(n/10);
+      return "≈ " + (n<=10 ? "1 συσκευασία 10άδα" : packs10 + "×10άδες") + " αυγά";
+    }
+    if (/πίτα/i.test(item.name)) return "≈ " + Math.ceil(Math.ceil(item.qty)/10) + " πακέτο(α) 10άδα";
+    return "";
+  }
+  for (var i=0;i<PACKS.length;i++){
+    if (PACKS[i][0].test(item.name)){
+      var sizes = PACKS[i][1], unit = PACKS[i][2];
+      var best = null;
+      sizes.forEach(function(sz){
+        var count = Math.ceil(item.qty/sz);
+        var total = count*sz;
+        if (!best || total < best.total) best = {count:count, sz:sz, total:total};
+      });
+      var leftover = Math.round(best.total - item.qty);
+      return "≈ " + best.count + "×" + best.sz + unit + (leftover>30 ? " (περισσεύουν ~" + leftover + "g)" : "");
+    }
+  }
+  return "";
+}
 function formatQty(item){
   if (item.unit === "τεμ.") return Math.ceil(item.qty) + " τεμ.";
   if (item.qty >= 1000){
@@ -1083,7 +1128,7 @@ function renderShopping(){
     list.forEach(function(item){
       var checked = state.checked[item.key] ? " checked" : "";
       html += '<li><label><input type="checkbox" data-shop="'+esc(item.key)+'"'+checked+'>'
-        + '<span class="item">'+esc(item.name)+'</span><span class="qty">'+formatQty(item)+'</span></label></li>';
+        + '<span class="item">'+esc(item.name)+(packageHint(item) ? '<br><small style="color:var(--muted)">'+esc(packageHint(item))+'</small>' : '')+'</span><span class="qty">'+formatQty(item)+'</span></label></li>';
     });
     html += "</ul></div>";
   });
@@ -1111,7 +1156,7 @@ function shoppingText(){
                     .sort(function(a,b){ return b.qty-a.qty; });
     if (!list.length) return;
     lines.push("", CATS[cat]);
-    list.forEach(function(item){ lines.push("☐ " + item.name + " — " + formatQty(item)); });
+    list.forEach(function(item){ lines.push("☐ " + item.name + " — " + formatQty(item) + (packageHint(item) ? " (" + packageHint(item) + ")" : "")); });
   });
   return lines.join("\n");
 }
