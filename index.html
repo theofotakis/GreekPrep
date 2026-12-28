@@ -755,7 +755,7 @@ function applyLang(){
   var nodes=[]; while(walker.nextNode()) nodes.push(walker.currentNode);
   nodes.forEach(function(n){ var t=n.nodeValue.trim(); if(EN_UI[t]) n.nodeValue=n.nodeValue.replace(t,EN_UI[t]); });
 }
-var DAYS = ["Δευτέρα","Τρίτη","Τετάρτη","Πέμπτη","Παρασκευή","Σάββατο","Κυριακή"];
+var DAYS = (typeof LANG!=="undefined"&&LANG==="en") ? ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"] : ["Δευτέρα","Τρίτη","Τετάρτη","Πέμπτη","Παρασκευή","Σάββατο","Κυριακή"];
 
 /* ================= State (in-memory) ================= */
 var state = {
@@ -890,9 +890,9 @@ function renderProgress(){
 function macroLine(r){
   return '<div class="macro-line">'
     + '<div><b>'+r.kcal+'</b><span>kcal</span></div>'
-    + '<div><b>'+r.p+' g</b><span>Πρωτεΐνη</span></div>'
-    + '<div><b>'+r.c+' g</b><span>Υδατάνθρ.</span></div>'
-    + '<div><b>'+r.f+' g</b><span>Λιπαρά</span></div></div>';
+    + '<div><b>'+r.p+' g</b><span>'+(LANG==="en"?"Protein":"Πρωτεΐνη")+'</span></div>'
+    + '<div><b>'+r.c+' g</b><span>'+(LANG==="en"?"Carbs":"Υδατάνθρ.")+'</span></div>'
+    + '<div><b>'+r.f+' g</b><span>'+(LANG==="en"?"Fat":"Λιπαρά")+'</span></div></div>';
 }
 function ingredientList(r, scale){
   scale = scale || 1;
@@ -1066,13 +1066,13 @@ function renderPlan(){
   totals.forEach(function(t){ avg.kcal+=t.kcal/7; avg.p+=t.p/7; avg.c+=t.c/7; avg.f+=t.f/7; });
 
   $("plan-summary-text").textContent = target
-    ? "Στόχος " + fmt(target.kcal) + " kcal · Π " + target.protein + "g · Υ " + target.carbs + "g · Λ " + target.fat + "g την ημέρα."
+    ? (LANG==="en"?"Target ":"Στόχος ") + fmt(target.kcal) + " kcal · Π " + target.protein + "g · Υ " + target.carbs + "g · Λ " + target.fat + "g την ημέρα."
     : "";
   $("avg-pills").innerHTML =
-      '<div class="avg-pill"><b>'+fmt(avg.kcal)+'</b><span>kcal / ημέρα</span></div>'
-    + '<div class="avg-pill"><b>'+fmt(avg.p)+' g</b><span>Πρωτεΐνη</span></div>'
-    + '<div class="avg-pill"><b>'+fmt(avg.c)+' g</b><span>Υδατάνθρ.</span></div>'
-    + '<div class="avg-pill"><b>'+fmt(avg.f)+' g</b><span>Λιπαρά</span></div>';
+      '<div class="avg-pill"><b>'+fmt(avg.kcal)+'</b><span>kcal / '+(LANG==="en"?"day":"ημέρα")+'</span></div>'
+    + '<div class="avg-pill"><b>'+fmt(avg.p)+' g</b><span>'+(LANG==="en"?"Protein":"Πρωτεΐνη")+'</span></div>'
+    + '<div class="avg-pill"><b>'+fmt(avg.c)+' g</b><span>'+(LANG==="en"?"Carbs":"Υδατάνθρ.")+'</span></div>'
+    + '<div class="avg-pill"><b>'+fmt(avg.f)+' g</b><span>'+(LANG==="en"?"Fat":"Λιπαρά")+'</span></div>';
 
   var notice = $("plan-notice");
   if (state.planNote){ notice.textContent = state.planNote; notice.classList.add("show"); }
@@ -1087,24 +1087,24 @@ function renderPlan(){
     html += '<article class="card day-card">'
       + '<div class="day-head"><h3>'+DAYS[d]+'</h3>'
       + '<div class="day-total"><b>'+fmt(t.kcal)+' kcal</b> · Π '+fmt(t.p)+'g · Υ '+fmt(t.c)+'g · Λ '+fmt(t.f)+'g<br>'
-      + '<span class="dev '+devCls+'">'+devTxt+' από στόχο</span></div></div>';
+      + '<span class="dev '+devCls+'">'+devTxt+' '+(LANG==='en'?'vs target':'από στόχο')+'</span></div></div>';
     slots().forEach(function(slot){
       var r = recipeById(day.meals[slot]);
       var s = t.scale;
       html += '<div class="meal-row"><div class="meal-top">'
         + '<span class="meal-label">'+MEALS[slot].label+'</span>'
-        + '<div class="meal-main"><div class="meal-name">'+esc(rName(r))+' <span class="portion">μερίδα ×'+fmt1(s)+'</span>'
-        + (state.batch && d>0 && (slot==="lunch"||slot==="dinner") && state.plan[d-1].meals[slot]===day.meals[slot] ? ' <span class="portion">🍱 τάπερ από χθες</span>' : '')
+        + '<div class="meal-main"><div class="meal-name">'+esc(rName(r))+' <span class="portion">'+(LANG==="en"?"portion":"μερίδα")+' ×'+fmt1(s)+'</span>'
+        + (state.batch && d>0 && (slot==="lunch"||slot==="dinner") && state.plan[d-1].meals[slot]===day.meals[slot] ? ' <span class="portion">🍱 '+(LANG==="en"?"leftovers from yesterday":"τάπερ από χθες")+'</span>' : '')
         + '</div>'
         + '<div class="meal-macros">'+fmt(r.kcal*s)+' kcal · Π '+fmt(r.p*s)+'g · Υ '+fmt(r.c*s)+'g · Λ '+fmt(r.f*s)+'g · '+esc(r.time)+'</div></div>'
-        + '<button type="button" class="swap-btn" data-swap="'+d+':'+slot+'" aria-label="Ανακάτεψε '+MEALS[slot].label+' '+DAYS[d]+'">Άλλαξε</button>'
+        + '<button type="button" class="swap-btn" data-swap="'+d+':'+slot+'" aria-label="Ανακάτεψε '+MEALS[slot].label+' '+DAYS[d]+'">'+(LANG==="en"?"Swap":"Άλλαξε")+'</button>'
         + '</div>'
-        + '<details><summary>Υλικά με γραμμάρια</summary>'+ingredientList(r, s)+'</details>'
-        + (state.household.length>1 ? '<p><b>Μερίδες:</b> εσύ '+fmt(r.kcal*s)+' kcal'+state.household.slice(1).map(function(f,i){return ' · άτομο '+(i+2)+' '+fmt(r.kcal*s*f)+' kcal';}).join('')+' · σύνολο μαγειρέματος ×'+householdFactor().toFixed(1).replace('.',',')+'</p>' : '')
-        + '<details><summary>Παρασκευή & συντήρηση</summary><p>'+esc(LANG==='en' ? (EN_STEPS[r.id]||'') : (r.steps||''))+'</p><p><b>Συντήρηση:</b> '+esc(LANG==='en' ? EN_STORAGE : (r.storage||''))+'</p><p style="opacity:.75">Ενδεικτικοί χρόνοι συντήρησης, όχι εγγύηση ασφάλειας τροφίμων. Κρύωσε γρήγορα, βάλε ψυγείο εντός 2 ωρών, έλεγχε πάντα οσμή/υφή και ζέσταινε καλά.</p></details>'
+        + '<details><summary>'+(LANG==="en"?"Ingredients in grams":"Υλικά με γραμμάρια")+'</summary>'+ingredientList(r, s)+'</details>'
+        + (state.household.length>1 ? '<p><b>'+(LANG==="en"?"Portions:":"Μερίδες:")+'</b> '+(LANG==="en"?"you":"εσύ")+' '+fmt(r.kcal*s)+' kcal'+state.household.slice(1).map(function(f,i){return ' · '+(LANG==='en'?'person ':'άτομο ')+(i+2)+' '+fmt(r.kcal*s*f)+' kcal';}).join('')+' · '+(LANG==='en'?'total cooking ×':'σύνολο μαγειρέματος ×')+householdFactor().toFixed(1).replace('.',',')+'</p>' : '')
+        + '<details><summary>'+(LANG==="en"?"Preparation & storage":"Παρασκευή & συντήρηση")+'</summary><p>'+esc(LANG==='en' ? (EN_STEPS[r.id]||'') : (r.steps||''))+'</p><p><b>'+(LANG==="en"?"Storage:":"Συντήρηση:")+'</b> '+esc(LANG==='en' ? EN_STORAGE : (r.storage||''))+'</p><p style="opacity:.75">'+(LANG==="en"?"Indicative storage times, not a food-safety guarantee. Cool quickly, refrigerate within 2 hours, check smell/texture, reheat well.":"Ενδεικτικοί χρόνοι συντήρησης, όχι εγγύηση ασφάλειας τροφίμων. Κρύωσε γρήγορα, βάλε ψυγείο εντός 2 ωρών, έλεγχε πάντα οσμή/υφή και ζέσταινε καλά.")+'</p></details>'
         + '</div>';
     });
-    html += '<div class="actions" style="margin-top:12px"><button type="button" class="btn small" data-shuffle-day="'+d+'">Ανακάτεψε όλη την ημέρα</button></div>'
+    html += '<div class="actions" style="margin-top:12px"><button type="button" class="btn small" data-shuffle-day="'+d+'">'+(LANG==="en"?"Shuffle whole day":"Ανακάτεψε όλη την ημέρα")+'</button></div>'
       + '</article>';
   });
   $("days").innerHTML = html;
