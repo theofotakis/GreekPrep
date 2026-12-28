@@ -1350,11 +1350,11 @@ function renderHousehold(){
   var html = "";
   for (var i=2;i<=n;i++){
     state.household.push(1);
-    html += '<div class="field"><label for="hh-'+i+'">Άτομο '+i+' — μερίδα</label>'
+    html += '<div class="field"><label for="hh-'+i+'">'+(LANG==='en'?'Person ':'Άτομο ')+i+(LANG==='en'?' — portion':' — μερίδα')+'</label>'
       + '<select id="hh-'+i+'" data-hh="'+(i-1)+'">'
-      + '<option value="0.7">Μικρή (παιδί / ελαφρύ φαγητό)</option>'
-      + '<option value="1" selected>Κανονική</option>'
-      + '<option value="1.2">Μεγάλη</option></select></div>';
+      + '<option value="0.7">'+(LANG==="en"?"Small (child / light eater)":"Μικρή (παιδί / ελαφρύ φαγητό)")+'</option>'
+      + '<option value="1" selected>'+(LANG==="en"?"Regular":"Κανονική")+'</option>'
+      + '<option value="1.2">'+(LANG==="en"?"Large":"Μεγάλη")+'</option></select></div>';
   }
   $("household-factors").innerHTML = html;
   $("household-factors").querySelectorAll("select").forEach(function(sel){

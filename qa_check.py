@@ -20,6 +20,8 @@ for rid in ids:
 for i,line in enumerate(s.splitlines(),1):
     if 'toast("' in line and re.search(r'[Α-Ωα-ω]',line) and 'LANG' not in line:
         fails.append(f'line {i} Greek toast without EN: {line.strip()[:80]}')
+for i,line in enumerate(s.splitlines(),1):
+    if 'Άτομο' in line and 'LANG' not in line: fails.append(f'line {i} Greek household label')
 print('FAILS:' if fails else 'QA PASS')
 for f in fails: print(' -',f)
 sys.exit(1 if fails else 0)
