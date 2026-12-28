@@ -802,7 +802,7 @@ function copyText(text, okMsg){
     document.body.appendChild(ta);
     ta.select();
     try { document.execCommand("copy"); toast(okMsg); }
-    catch(e){ toast("Η αντιγραφή δεν δούλεψε — επίλεξε το κείμενο χειροκίνητα."); }
+    catch(e){ toast(LANG==="en"?"Copy failed — select the text manually.":(LANG==="en"?"Copy failed — select the text manually.":"Η αντιγραφή δεν δούλεψε — επίλεξε το κείμενο χειροκίνητα.")); }
     document.body.removeChild(ta);
   }
   if (navigator.clipboard && navigator.clipboard.writeText){
@@ -1119,7 +1119,7 @@ function renderPlan(){
 function swapMeal(d, slot){
   var current = state.plan[d].meals[slot];
   var pool = poolFor(slot).pool.filter(function(r){ return r.id!==current; });
-  if (!pool.length){ toast("Δεν υπάρχει άλλη συνταγή για αυτό το γεύμα στις επιλογές σου."); return; }
+  if (!pool.length){ toast(LANG==="en"?"No other recipe for this meal in your picks.":(LANG==="en"?"No other recipe for this meal in your picks.":"Δεν υπάρχει άλλη συνταγή για αυτό το γεύμα στις επιλογές σου.")); return; }
   state.plan[d].meals[slot] = shuffle(pool)[0].id;
   state.checked = {};
   renderPlan();
@@ -1377,7 +1377,7 @@ $("batch-toggle").addEventListener("click", function(){
   state.plan = null;
 });
 $("to-recipes").addEventListener("click", function(){
-  if (!calcTarget()){ renderTarget(); toast("Έλεγξε τα στοιχεία σου πρώτα."); return; }
+  if (!calcTarget()){ renderTarget(); toast(LANG==="en"?"Check your details first.":(LANG==="en"?"Check your details first.":"Έλεγξε τα στοιχεία σου πρώτα.")); return; }
   showStep(2);
 });
 $("mode-cards").addEventListener("click", function(){
@@ -1397,35 +1397,35 @@ $("undo-btn").addEventListener("click", function(){
   renderProgress(); renderDeck(); renderGrid();
 });
 $("to-plan").addEventListener("click", function(){
-  if (!calcTarget()){ showStep(1); toast("Έλεγξε τα στοιχεία σου πρώτα."); return; }
+  if (!calcTarget()){ showStep(1); toast(LANG==="en"?"Check your details first.":(LANG==="en"?"Check your details first.":"Έλεγξε τα στοιχεία σου πρώτα.")); return; }
   generatePlan();
   showStep(3);
 });
 $("regen-plan").addEventListener("click", function(){
-  generatePlan(); renderPlan(); toast("Έτοιμο νέο πλάνο.");
+  generatePlan(); renderPlan(); toast(LANG==="en"?"New plan ready.":(LANG==="en"?"New plan ready.":"Έτοιμο νέο πλάνο."));
 });
 $("copy-plan").addEventListener("click", function(){
-  copyText(planText(), "Το πλάνο αντιγράφηκε με οδηγίες.");
+  copyText(planText(), LANG==="en"?"Plan copied with instructions.":(LANG==="en"?"Plan copied with instructions.":"Το πλάνο αντιγράφηκε με οδηγίες."));
 });
 $("copy-link").addEventListener("click", function(){
   if (!state.plan) generatePlan();
-  copyText(planLink(), "Το link του πλάνου αντιγράφηκε.");
+  copyText(planLink(), (LANG==="en"?"Plan link copied.":"Το link του πλάνου αντιγράφηκε."));
 });
 $("to-shopping").addEventListener("click", function(){ showStep(4); });
 $("copy-shopping").addEventListener("click", function(){
-  copyText(shoppingText(), "Η λίστα αγορών αντιγράφηκε.");
+  copyText(shoppingText(), (LANG==="en"?"Shopping list copied.":"Η λίστα αγορών αντιγράφηκε."));
 });
 $("send-feedback").addEventListener("click", function(){
   var text = $("feedback-text").value.trim();
-  if (!text){ toast("Γράψε πρώτα τι σου λείπει."); $("feedback-text").focus(); return; }
+  if (!text){ toast(LANG==="en"?"Write what is missing first.":(LANG==="en"?"Write what is missing first.":"Γράψε πρώτα τι σου λείπει.")); $("feedback-text").focus(); return; }
   fetch("/api/feedback", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({text:text})})
-    .then(function(r){ if(!r.ok) throw new Error("fail"); $("feedback-thanks").classList.add("show"); toast("Ευχαριστούμε για το σχόλιο!"); $("feedback-text").value=""; })
-    .catch(function(){ toast("Δεν στάλθηκε — αντέγραψέ το στο thread."); });
+    .then(function(r){ if(!r.ok) throw new Error("fail"); $("feedback-thanks").classList.add("show"); toast(LANG==="en"?"Thanks for your comment!":(LANG==="en"?"Thanks for your comment!":"Ευχαριστούμε για το σχόλιο!")); $("feedback-text").value=""; })
+    .catch(function(){ toast(LANG==="en"?"Not sent — copy it to the thread.":(LANG==="en"?"Not sent — copy it to the thread.":"Δεν στάλθηκε — αντέγραψέ το στο thread.")); });
 });
 $("copy-feedback").addEventListener("click", function(){
   var text = $("feedback-text").value.trim();
-  if (!text){ toast("Γράψε πρώτα το σχόλιό σου."); $("feedback-text").focus(); return; }
-  copyText(text, "Το σχόλιο αντιγράφηκε — κόλλα το στο thread.");
+  if (!text){ toast(LANG==="en"?"Write your comment first.":(LANG==="en"?"Write your comment first.":"Γράψε πρώτα το σχόλιό σου.")); $("feedback-text").focus(); return; }
+  copyText(text, (LANG==="en"?"Comment copied — paste it in the thread.":"Το σχόλιο αντιγράφηκε — κόλλα το στο thread."));
 });
 $("restart").addEventListener("click", function(){
   state.ratings = {}; state.history = []; state.deckIndex = 0;
@@ -1438,7 +1438,7 @@ $("restart").addEventListener("click", function(){
 document.querySelectorAll(".step-btn").forEach(function(b){
   b.addEventListener("click", function(){
     var n = parseInt(this.getAttribute("data-step"),10);
-    if (n>1 && !calcTarget()){ showStep(1); toast("Συμπλήρωσε πρώτα τα στοιχεία σου."); return; }
+    if (n>1 && !calcTarget()){ showStep(1); toast(LANG==="en"?"Fill in your details first.":(LANG==="en"?"Fill in your details first.":"Συμπλήρωσε πρώτα τα στοιχεία σου.")); return; }
     if ((n===3 || n===4) && !state.plan) generatePlan();
     showStep(n);
   });
