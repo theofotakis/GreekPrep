@@ -1048,6 +1048,9 @@ function generatePlan(){
     : "";
   improveMacros();
   state.checked = {};
+  try{ if(!sessionStorage.getItem("gmp-plan-counted")){ sessionStorage.setItem("gmp-plan-counted","1");
+    fetch("/api/feedback",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:"PLAN_COMPLETED"})}).catch(function(){});
+  }}catch(e){}
 }
 
 function macroError(){
