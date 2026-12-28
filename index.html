@@ -1066,7 +1066,7 @@ function renderPlan(){
   totals.forEach(function(t){ avg.kcal+=t.kcal/7; avg.p+=t.p/7; avg.c+=t.c/7; avg.f+=t.f/7; });
 
   $("plan-summary-text").textContent = target
-    ? (LANG==="en"?"Target ":"Στόχος ") + fmt(target.kcal) + " kcal · Π " + target.protein + "g · Υ " + target.carbs + "g · Λ " + target.fat + "g την ημέρα."
+    ? (LANG==="en"?"Target ":"Στόχος ") + fmt(target.kcal) + " kcal · Π " + target.protein + "g · Υ " + target.carbs + "g · Λ " + target.fat + "g " + (LANG==="en"?"per day.":"την ημέρα.") + ""
     : "";
   $("avg-pills").innerHTML =
       '<div class="avg-pill"><b>'+fmt(avg.kcal)+'</b><span>kcal / '+(LANG==="en"?"day":"ημέρα")+'</span></div>'
