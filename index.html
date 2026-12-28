@@ -615,12 +615,7 @@ var MEALS = {
   dinner:{label:(typeof LANG!=="undefined"&&LANG==="en"?"Dinner":"Βραδινό"), cls:"v-dinner"},
   snack:{label:(typeof LANG!=="undefined"&&LANG==="en"?"Snack":"Σνακ"), cls:"v-snack"}
 };
-var CATS = {
-  meat:"Κρέας & ψάρι",
-  dairy:"Γαλακτοκομικά & αυγά",
-  produce:"Λαχανικά & φρούτα",
-  dry:"Ξηρά & άλλα"
-};
+var CATS = (typeof LANG!=="undefined"&&LANG==="en") ? {meat:"Meat & fish",dairy:"Dairy & eggs",produce:"Vegetables & fruit",dry:"Dry goods & other"} : {meat:"Κρέας & ψάρι",dairy:"Γαλακτοκομικά & αυγά",produce:"Λαχανικά & φρούτα",dry:"Ξηρά & άλλα"};
 
 var RECIPES = [
  {id:"oats", name:"Overnight oats με γιαούρτι 0% & μπανάνα", meal:"breakfast", also:["snack"], kcal:550, p:33, c:74, f:15, time:"5′ + ψυγείο", tags:["Meal prep","Υψηλή πρωτεΐνη"],
@@ -956,7 +951,7 @@ function renderGrid(){
     html += '<article class="card mini-card">'
       + '<div class="mini-visual recipe-visual '+meal.cls+'" style="min-height:96px;padding:14px 16px"><span class="meal-tag">'+meal.label+'</span><h3>'+esc(rName(r))+'</h3></div>'
       + '<div class="mini-body">'
-      +   '<div class="mini-macros"><b>'+r.kcal+' kcal</b> · Π '+r.p+'g · Υ '+r.c+'g · Λ '+r.f+'g · '+esc(r.time)+'</div>'
+      +   '<div class="mini-macros"><b>'+r.kcal+' kcal</b> · '+(LANG==='en'?'P':'Π')+' '+r.p+'g · '+(LANG==='en'?'C':'Υ')+' '+r.c+'g · '+(LANG==='en'?'F':'Λ')+' '+r.f+'g · '+esc(r.time)+'</div>'
       +   '<div class="recipe-meta" style="margin:0">'+r.tags.map(function(t){return '<span class="tag">'+esc(t)+'</span>';}).join("")+'</div>'
       +   '<div class="mini-vote">'
       +     '<button type="button" data-grid-dislike="'+r.id+'" class="'+(rating==="dislike"?"sel-dislike":"")+'">✕ Όχι</button>'
@@ -1066,7 +1061,7 @@ function renderPlan(){
   totals.forEach(function(t){ avg.kcal+=t.kcal/7; avg.p+=t.p/7; avg.c+=t.c/7; avg.f+=t.f/7; });
 
   $("plan-summary-text").textContent = target
-    ? (LANG==="en"?"Target ":"Στόχος ") + fmt(target.kcal) + " kcal · Π " + target.protein + "g · Υ " + target.carbs + "g · Λ " + target.fat + "g " + (LANG==="en"?"per day.":"την ημέρα.") + ""
+    ? (LANG==="en"?"Target ":"Στόχος ") + fmt(target.kcal) + " kcal · " + (LANG==="en"?"P":"Π") + " " + target.protein + "g · " + (LANG==="en"?"C":"Υ") + " " + target.carbs + "g · " + (LANG==="en"?"F":"Λ") + " " + target.fat + "g " + (LANG==="en"?"per day.":"την ημέρα.") + ""
     : "";
   $("avg-pills").innerHTML =
       '<div class="avg-pill"><b>'+fmt(avg.kcal)+'</b><span>kcal / '+(LANG==="en"?"day":"ημέρα")+'</span></div>'
@@ -1086,7 +1081,7 @@ function renderPlan(){
     var devCls = Math.abs(dev) <= 120 ? "ok" : "off";
     html += '<article class="card day-card">'
       + '<div class="day-head"><h3>'+DAYS[d]+'</h3>'
-      + '<div class="day-total"><b>'+fmt(t.kcal)+' kcal</b> · Π '+fmt(t.p)+'g · Υ '+fmt(t.c)+'g · Λ '+fmt(t.f)+'g<br>'
+      + '<div class="day-total"><b>'+fmt(t.kcal)+' kcal</b> · '+(LANG==='en'?'P':'Π')+' '+fmt(t.p)+'g · '+(LANG==='en'?'C':'Υ')+' '+fmt(t.c)+'g · '+(LANG==='en'?'F':'Λ')+' '+fmt(t.f)+'g<br>'
       + '<span class="dev '+devCls+'">'+devTxt+' '+(LANG==='en'?'vs target':'από στόχο')+'</span></div></div>';
     slots().forEach(function(slot){
       var r = recipeById(day.meals[slot]);
@@ -1096,7 +1091,7 @@ function renderPlan(){
         + '<div class="meal-main"><div class="meal-name">'+esc(rName(r))+' <span class="portion">'+(LANG==="en"?"portion":"μερίδα")+' ×'+fmt1(s)+'</span>'
         + (state.batch && d>0 && (slot==="lunch"||slot==="dinner") && state.plan[d-1].meals[slot]===day.meals[slot] ? ' <span class="portion">🍱 '+(LANG==="en"?"leftovers from yesterday":"τάπερ από χθες")+'</span>' : '')
         + '</div>'
-        + '<div class="meal-macros">'+fmt(r.kcal*s)+' kcal · Π '+fmt(r.p*s)+'g · Υ '+fmt(r.c*s)+'g · Λ '+fmt(r.f*s)+'g · '+esc(r.time)+'</div></div>'
+        + '<div class="meal-macros">'+fmt(r.kcal*s)+' kcal · '+(LANG==='en'?'P':'Π')+' '+fmt(r.p*s)+'g · '+(LANG==='en'?'C':'Υ')+' '+fmt(r.c*s)+'g · '+(LANG==='en'?'F':'Λ')+' '+fmt(r.f*s)+'g · '+esc(r.time)+'</div></div>'
         + '<button type="button" class="swap-btn" data-swap="'+d+':'+slot+'" aria-label="Ανακάτεψε '+MEALS[slot].label+' '+DAYS[d]+'">'+(LANG==="en"?"Swap":"Άλλαξε")+'</button>'
         + '</div>'
         + '<details><summary>'+(LANG==="en"?"Ingredients in grams":"Υλικά με γραμμάρια")+'</summary>'+ingredientList(r, s)+'</details>'
@@ -1140,11 +1135,11 @@ function shuffleDay(d){
 }
 function planText(){
   var lines = ["Εβδομαδιαίο πλάνο — Greek Meal Planner (prototype)"];
-  if (state.target) lines.push("Στόχος: " + fmt(state.target.kcal) + " kcal · Π " + state.target.protein + "g · Υ " + state.target.carbs + "g · Λ " + state.target.fat + "g");
+  if (state.target) lines.push("Στόχος: " + fmt(state.target.kcal) + " kcal · " + (LANG==="en"?"P":"Π") + " " + state.target.protein + "g · " + (LANG==="en"?"C":"Υ") + " " + state.target.carbs + "g · " + (LANG==="en"?"F":"Λ") + " " + state.target.fat + "g");
   if (state.household.length>1) lines.push("Νοικοκυριό: " + state.household.length + " άτομα, μερίδες ×" + state.household.join(", ×"));
   state.plan.forEach(function(day, d){
     var t = dayTotals(day);
-    lines.push("", DAYS[d] + " — " + fmt(t.kcal) + " kcal (Π " + fmt(t.p) + "g · Υ " + fmt(t.c) + "g · Λ " + fmt(t.f) + "g)");
+    lines.push("", DAYS[d] + " — " + fmt(t.kcal) + " kcal (Π " + fmt(t.p) + "g · " + (LANG==="en"?"C":"Υ") + " " + fmt(t.c) + "g · " + (LANG==="en"?"F":"Λ") + " " + fmt(t.f) + "g)");
     slots().forEach(function(slot){
       var r = recipeById(day.meals[slot]);
       lines.push("• " + MEALS[slot].label + ": " + rName(r) + " ×" + fmt1(t.scale) + " (" + fmt(r.kcal*t.scale) + " kcal)");
@@ -1198,9 +1193,9 @@ function packageHint(item){
     if (/αυγά/i.test(item.name)){
       var n = Math.ceil(item.qty);
       var packs6 = Math.ceil(n/6), packs10 = Math.ceil(n/10);
-      return "≈ " + (n<=10 ? "1 συσκευασία 10άδα" : packs10 + "×10άδες") + " αυγά";
+      return "≈ " + (n<=10 ? (LANG==="en"?"1 pack of 10":"1 συσκευασία 10άδα") : packs10 + (LANG==="en"?"× packs of 10":"×10άδες")) + (LANG==="en"?" eggs":" αυγά");
     }
-    if (/πίτα/i.test(item.name)) return "≈ " + Math.ceil(Math.ceil(item.qty)/10) + " πακέτο(α) 10άδα";
+    if (/πίτα/i.test(item.name)) return "≈ " + Math.ceil(Math.ceil(item.qty)/10) + (LANG==="en"?" pack(s) of 10":" πακέτο(α) 10άδα");
     return "";
   }
   for (var i=0;i<PACKS.length;i++){
@@ -1213,13 +1208,13 @@ function packageHint(item){
         if (!best || total < best.total) best = {count:count, sz:sz, total:total};
       });
       var leftover = Math.round(best.total - item.qty);
-      return "≈ " + best.count + "×" + best.sz + unit + (leftover>30 ? " (περισσεύουν ~" + leftover + "g)" : "");
+      return "≈ " + best.count + "×" + best.sz + unit + (leftover>30 ? (LANG==="en"?" (leftover ~":" (περισσεύουν ~") + leftover + "g)" : "");
     }
   }
   return "";
 }
 function formatQty(item){
-  if (item.unit === "τεμ.") return Math.ceil(item.qty) + " τεμ.";
+  if (item.unit === "τεμ.") return Math.ceil(item.qty) + (LANG==="en"?" pcs":" τεμ.");
   if (item.qty >= 1000){
     var kg = Math.round(item.qty/10)/100;
     return kg.toString().replace(".", ",") + " kg";
@@ -1239,7 +1234,7 @@ function renderShopping(){
     list.forEach(function(item){
       var checked = state.checked[item.key] ? " checked" : "";
       html += '<li><label><input type="checkbox" data-shop="'+esc(item.key)+'"'+checked+'>'
-        + '<span class="item">'+esc(item.name)+(packageHint(item) ? '<br><small style="color:var(--muted)">'+esc(packageHint(item))+'</small>' : '')+'</span><span class="qty">'+formatQty(item)+'</span></label></li>';
+        + '<span class="item">'+esc(ingName(item.name))+(packageHint(item) ? '<br><small style="color:var(--muted)">'+esc(packageHint(item))+'</small>' : '')+'</span><span class="qty">'+formatQty(item)+'</span></label></li>';
     });
     html += "</ul></div>";
   });
@@ -1257,17 +1252,17 @@ function renderShopProgress(){
   var boxes = $("shop-groups").querySelectorAll("[data-shop]");
   var done = 0;
   boxes.forEach(function(b){ if (b.checked) done++; });
-  $("shop-progress").textContent = done + " / " + boxes.length + " στο καλάθι";
+  $("shop-progress").textContent = done + " / " + boxes.length + (LANG==="en"?" in basket":" στο καλάθι");
 }
 function shoppingText(){
   var items = shoppingItems();
-  var lines = ["Λίστα αγορών εβδομάδας — Greek Meal Planner (prototype)"];
+  var lines = [(LANG==="en"?"Weekly shopping list":"Λίστα αγορών εβδομάδας") + " — Greek Meal Planner (prototype)"];
   ["meat","dairy","produce","dry"].forEach(function(cat){
     var list = items.filter(function(i){ return i.cat===cat; })
                     .sort(function(a,b){ return b.qty-a.qty; });
     if (!list.length) return;
     lines.push("", CATS[cat]);
-    list.forEach(function(item){ lines.push("☐ " + item.name + " — " + formatQty(item) + (packageHint(item) ? " (" + packageHint(item) + ")" : "")); });
+    list.forEach(function(item){ lines.push("☐ " + ingName(item.name) + " — " + formatQty(item) + (packageHint(item) ? " (" + packageHint(item) + ")" : "")); });
   });
   return lines.join("\n");
 }
