@@ -461,6 +461,17 @@
             <button type="button" class="switch" id="batch-toggle" aria-pressed="false" aria-label="Batch μαγείρεμα"></button>
           </div>
         </div>
+        <div class="field">
+          <label for="household-count">Μαγειρεύεις για πόσα άτομα;</label>
+          <select id="household-count">
+            <option value="1" selected>Μόνο για εμένα</option>
+            <option value="2">2 άτομα</option>
+            <option value="3">3 άτομα</option>
+            <option value="4">4 άτομα</option>
+          </select>
+          <div id="household-factors"></div>
+          <p style="opacity:.75;font-size:.9em">Ο στόχος θερμίδων μένει δικός σου. Για τα υπόλοιπα άτομα διαλέγεις μόνο μέγεθος μερίδας — η λίστα αγορών και τα γραμμάρια προσαρμόζονται.</p>
+        </div>
         <p class="error" id="form-error" role="alert"></p>
       </div>
 
@@ -731,6 +742,7 @@ var state = {
   step: 1,
   snack: true,
   batch: false,
+  household: [1],
   target: null,
   ratings: {},        // id -> "like" | "dislike" | "skip"
   history: [],        // ids in rating order, for undo
@@ -1068,6 +1080,7 @@ function renderPlan(){
         + '<button type="button" class="swap-btn" data-swap="'+d+':'+slot+'" aria-label="Ανακάτεψε '+MEALS[slot].label+' '+DAYS[d]+'">Άλλαξε</button>'
         + '</div>'
         + '<details><summary>Υλικά με γραμμάρια</summary>'+ingredientList(r, s)+'</details>'
+        + (state.household.length>1 ? '<p><b>Μερίδες:</b> εσύ '+fmt(r.kcal*s)+' kcal'+state.household.slice(1).map(function(f,i){return ' · άτομο '+(i+2)+' '+fmt(r.kcal*s*f)+' kcal';}).join('')+' · σύνολο μαγειρέματος ×'+householdFactor().toFixed(1).replace('.',',')+'</p>' : '')
         + '<details><summary>Παρασκευή & συντήρηση</summary><p>'+esc(r.steps||'Μαγειρεύεις σύμφωνα με τα υλικά, μετράς το λάδι, μοιράζεις σε μερίδες τάπερ.')+'</p><p><b>Συντήρηση:</b> '+esc(r.storage||'Ψυγείο έως 3 ημέρες σε κλειστό τάπερ· κατάψυξη μερίδων για παραπάνω.')+'</p><p style="opacity:.75">Ενδεικτικοί χρόνοι συντήρησης, όχι εγγύηση ασφάλειας τροφίμων. Κρύωσε γρήγορα, βάλε ψυγείο εντός 2 ωρών, έλεγχε πάντα οσμή/υφή και ζέσταινε καλά.</p></details>'
         + '</div>';
     });
@@ -1129,7 +1142,7 @@ function shoppingItems(){
       r.ing.forEach(function(ing){
         var key = ing[0] + "|" + ing[2] + "|" + ing[3];
         if (!map[key]) map[key] = { name:ing[0], unit:ing[2], cat:ing[3], qty:0, key:key };
-        map[key].qty += ing[1] * s;
+        map[key].qty += ing[1] * s * householdFactor();
       });
     });
   });
@@ -1262,6 +1275,29 @@ function showStep(n){
 document.querySelectorAll('input[name="sex"], input[name="goal"]').forEach(function(r){
   r.addEventListener("change", renderTarget);
 });
+function householdFactor(){ return state.household.reduce(function(a,b){return a+b;},0); }
+function renderHousehold(){
+  var n = parseInt($("household-count").value,10);
+  state.household = [1];
+  var html = "";
+  for (var i=2;i<=n;i++){
+    state.household.push(1);
+    html += '<div class="field"><label for="hh-'+i+'">Άτομο '+i+' — μερίδα</label>'
+      + '<select id="hh-'+i+'" data-hh="'+(i-1)+'">'
+      + '<option value="0.7">Μικρή (παιδί / ελαφρύ φαγητό)</option>'
+      + '<option value="1" selected>Κανονική</option>'
+      + '<option value="1.2">Μεγάλη</option></select></div>';
+  }
+  $("household-factors").innerHTML = html;
+  $("household-factors").querySelectorAll("select").forEach(function(sel){
+    sel.addEventListener("change", function(){
+      state.household[parseInt(this.getAttribute("data-hh"),10)] = parseFloat(this.value);
+      state.plan = null;
+    });
+  });
+  state.plan = null;
+}
+$("household-count").addEventListener("change", renderHousehold);
 $("snack-toggle").addEventListener("click", function(){
   state.snack = !state.snack;
   this.setAttribute("aria-pressed", state.snack ? "true" : "false");
