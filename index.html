@@ -736,6 +736,24 @@ var RECIPES = [
   storage:"Ψυγείο έως 2 ημέρες λόγω ρυζιού. Για batch, κατάψυξη μερίδων αμέσως μετά το κρύωμα."}
 ];
 
+
+var LANG = localStorage.getItem("gmp-lang") || "el";
+var EN_NAMES = {"oats": "Overnight oats with 0% yogurt & banana", "omelette": "Omelette with egg whites & light feta", "cottage": "Cottage cheese with fruit & oats", "chicken-potatoes": "Marinated chicken with oven potatoes & salad", "psaronefri": "Pork tenderloin with basmati & broccoli", "mince-pasta": "Beef mince with wholegrain pasta", "lentils": "Lentils with feta & wholegrain bread", "chickpea-tuna": "Chickpeas with tuna & Greek salad", "salmon": "Salmon with quinoa & broccoli", "briam": "Briam vegetables with chicken & light feta", "gemista": "Stuffed tomatoes/peppers with turkey mince", "turkey-burgers": "Turkey burgers with sweet potato", "tuna-pasta": "Tuna pasta with tomato", "shrimp": "Light shrimp saganaki with rice", "egg-rice": "Egg fried rice with egg white & cheese", "choriatiki-chicken": "Greek salad with chicken & wholegrain bread", "souvlaki": "Chicken souvlaki in wholegrain pita with 2% tzatziki", "tsipoura": "Sea bream with greens & potatoes", "yogurt-whey": "Yogurt with whey, banana & walnuts", "pudding": "Protein pudding with cinnamon biscuit", "lemon-chicken": "Lemon chicken with oven potatoes", "biftekia": "Lean beef burgers with rice", "giouvetsi": "Giouvetsi beef with orzo", "psaronefri-lemon": "Lemon pork tenderloin with rice", "chicken-kokkinisto": "Chicken in tomato sauce with wholegrain pasta", "soutzoukakia": "Turkey soutzoukakia with rice", "octopus-fava": "Grilled octopus with fava", "spanakorizo-chicken": "Spinach rice with chicken & light feta"};
+var EN_ING = {"Whey πρωτεΐνη": "Whey protein", "Αγγούρι": "Cucumber", "Ανάμεικτη σαλάτα": "Mixed salad", "Αρακάς & καρότο κατεψυγμένα": "Frozen peas & carrot", "Ασπράδια αυγού": "Egg whites", "Αυγά": "Eggs", "Βρώμη": "Oats", "Γάλα ελαφρύ": "Low-fat milk", "Γαρίδες καθαρισμένες": "Peeled shrimp", "Γιαούρτι 0%": "0% yogurt", "Γιαούρτι 2%": "2% yogurt", "Γλυκοπατάτα": "Sweet potato", "Ελαιόλαδο": "Olive oil", "Ελιές": "Olives", "Καρότο": "Carrot", "Καρύδια": "Walnuts", "Κεφαλοτύρι light": "Light kefalotyri cheese", "Κιμάς γαλοπούλας": "Turkey mince", "Κιμάς μοσχαρίσιος άπαχος": "Lean beef mince", "Κινόα (ωμή)": "Quinoa (dry)", "Κολοκυθάκια": "Zucchini", "Κρεμμύδι": "Onion", "Κρεμμύδι & ντομάτα": "Onion & tomato", "Κριθαράκι (ξηρό)": "Orzo (dry)", "Λεμόνι": "Lemon", "Μέλι": "Honey", "Μήλο": "Apple", "Μακαρόνια ολικής (ξηρά)": "Wholegrain pasta (dry)", "Μακαρόνια ολικής (ωμά)": "Wholegrain pasta (dry)", "Μελιτζάνα": "Eggplant", "Μοσχάρι άπαχο": "Lean beef", "Μπανάνα": "Banana", "Μπισκότο κανέλας": "Cinnamon biscuit", "Μπρόκολο": "Broccoli", "Ντομάτα": "Tomato", "Ντομάτα κονκασέ": "Chopped tomatoes", "Πίτα ολικής": "Wholegrain pita", "Παρμεζάνα": "Parmesan", "Πατάτες": "Potatoes", "Πιπεριά": "Pepper", "Πιπεριές για γέμισμα": "Peppers for stuffing", "Πουτίγκα πρωτεΐνης": "Protein pudding", "Ρίγανη & μουστάρδα": "Oregano & mustard", "Ρεβίθια βρασμένα": "Cooked chickpeas", "Ρύζι (ξηρό)": "Rice (dry)", "Ρύζι (ωμό)": "Rice (dry)", "Ρύζι μπασμάτι (ξηρό)": "Basmati rice (dry)", "Ρύζι μπασμάτι (ωμό)": "Basmati rice (dry)", "Σάλτσα ντομάτας": "Tomato sauce", "Σολομός φιλέτο": "Salmon fillet", "Σπανάκι": "Spinach", "Στήθος κοτόπουλο": "Chicken breast", "Τζατζίκι 2%": "2% tzatziki", "Τριμμένη φρυγανιά": "Breadcrumbs", "Τσιπούρα φιλέτο": "Sea bream fillet", "Τυρί light τριμμένο": "Grated light cheese", "Τόνος σε νερό": "Tuna in water", "Φάβα (ξηρή)": "Fava split peas (dry)", "Φέτα light": "Light feta", "Φακές (ωμές)": "Lentils (dry)", "Φρυγανιά τριμμένη": "Breadcrumbs", "Χταπόδι": "Octopus", "Χόρτα εποχής": "Seasonal greens", "Ψαρονέφρι": "Pork tenderloin", "Ψαρονέφρι χοιρινό": "Pork tenderloin", "Ψωμί ολικής": "Wholegrain bread"};
+var EN_UI = {"Greek Meal Planner": "Greek Meal Planner", "Ελληνικές συνταγές, εβδομαδιαίο πλάνο, λίστα αγορών": "Greek recipes, weekly plan, shopping list", "Ο ημερήσιος στόχος σου": "Your daily target", "Στοιχεία": "Details", "Συνταγές": "Recipes", "Πλάνο": "Plan", "Λίστα αγορών": "Shopping list", "Μαγειρεύεις για πόσα άτομα;": "How many people are you cooking for?", "Μόνο για εμένα": "Just me", "2 άτομα": "2 people", "3 άτομα": "3 people", "4 άτομα": "4 people", "Αντιγραφή πλάνου": "Copy plan", "Αντιγραφή link πλάνου": "Copy plan link", "Νέο πλάνο": "New plan", "Λίστα αγορών →": "Shopping list →", "Μέσος όρος εβδομάδας": "Weekly average", "Υλικά με γραμμάρια": "Ingredients in grams", "Παρασκευή & συντήρηση": "Preparation & storage", "Σνακ στο πλάνο": "Snack in plan", "Μαγειρεύω 2–3 φορές την εβδομάδα": "I cook 2–3 times a week"};
+
+var EN_STEPS={"oats": "Mix oats, yogurt and milk in a jar, banana on top. Refrigerate overnight, walnuts in the morning.", "omelette": "Whisk eggs and whites. Wilt spinach and tomato in a non-stick pan, add eggs, feta on top, fold. Toast on the side.", "cottage": "Cottage cheese in a bowl, chopped fruit, oats and walnuts on top. No cooking.", "chicken-potatoes": "Marinate chicken, potatoes in cubes in a tray, chicken on top, bake 200°C 40-45 min. Fresh salad on the side.", "psaronefri": "Sear pork tenderloin slices 4-5 min per side. Boiled rice, steamed broccoli 5-6 min.", "mince-pasta": "Brown mince, add tomato and spices, simmer 20 min. Pasta al dente, mix with sauce.", "lentils": "Simmer lentils with onion, carrot and bay 30-35 min, oil and vinegar at the end. Feta and bread on the side.", "chickpea-tuna": "Cooked chickpeas, drained tuna, chopped tomato/cucumber/onion, oil and lemon. Rest 10 min.", "salmon": "Bake salmon 200°C 12-15 min. Quinoa 15 min, broccoli steamed 5-6 min, lemon at the end.", "briam": "Vegetables in a tray with tomato and oil, chicken on top. Bake 190°C 50-60 min, feta last 10 min.", "gemista": "Hollow tomatoes/peppers, fill with turkey mince, rice and herbs. Bake 190°C 60 min with a little water and oil.", "turkey-burgers": "Season turkey mince, shape burgers, bake 200°C 25 min. Sweet potato cubes in the same tray.", "tuna-pasta": "Boiled pasta, tomato sauce warmed with garlic and oregano, drained tuna stirred in off the heat.", "shrimp": "Sear shrimp 2-3 min per side, remove. Tomato sauce 10 min, shrimp and light feta back in for 2 min. Rice separately.", "egg-rice": "Cooked cooled rice. Set egg white in a pan, break up, add rice and cheese, stir 2-3 min.", "choriatiki-chicken": "Grill chicken 6-7 min per side, slice. Greek salad with tomato, cucumber, feta, olives, oil. Bread on the side.", "souvlaki": "Marinated chicken cubes, grill 10-12 min. Warm pita, tzatziki, tomato, onion, wrap tightly.", "tsipoura": "Bake sea bream 200°C 20-25 min with lemon and oregano, potatoes in tray 15 min before. Greens boiled 5-8 min.", "yogurt-whey": "Stir yogurt with whey until creamy, banana and walnuts on top.", "pudding": "Open pudding, biscuit on the side or crumbled on top. No preparation.", "lemon-chicken": "Marinate chicken with lemon, mustard, oregano. Potato cubes in tray with oil, chicken on top. Bake 200°C 40-45 min.", "biftekia": "Mix mince with grated onion and spices, shape burgers, bake 200°C 25 min. Rice separately, portion into containers.", "giouvetsi": "Brown beef, add tomato and water, simmer 40 min. Orzo in tray with meat and juices, bake 180°C 20 min, cheese at the end.", "psaronefri-lemon": "Sear pork slices hard 4-5 min per side, deglaze with lemon and a little water. Serve with boiled rice.", "chicken-kokkinisto": "Brown chicken pieces, add tomato, cinnamon, bay, simmer 25 min. Pasta boiled, mix with sauce, cheese on top.", "soutzoukakia": "Mix turkey mince with breadcrumbs, cumin, garlic. Shape, bake 200°C 20 min, simmer in tomato 10 min. Rice separately.", "octopus-fava": "Boil fava with onion 35-40 min, blend with oil and lemon. Octopus boiled or grilled 5-6 min, serve on fava.", "spanakorizo-chicken": "Brown chicken pieces, wilt spinach, add rice and water, simmer 18 min. Lemon and feta at the end."};
+var EN_STORAGE="Fridge up to 3 days in a sealed container (seafood/tuna/rice up to 2). Freeze portions for longer. Indicative times only, not a food-safety guarantee: cool quickly, refrigerate within 2 hours, check smell/texture, reheat well.";
+function rName(r){ return LANG==="en" && EN_NAMES[r.id] ? EN_NAMES[r.id] : r.name; }
+function ingName(n){ return LANG==="en" && EN_ING[n] ? EN_ING[n] : n; }
+function applyLang(){
+  document.documentElement.lang = LANG;
+  var btn=document.getElementById("lang-toggle"); if(btn) btn.textContent = LANG==="en" ? "Ελληνικά" : "English";
+  if (LANG!=="en") return;
+  var walker=document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  var nodes=[]; while(walker.nextNode()) nodes.push(walker.currentNode);
+  nodes.forEach(function(n){ var t=n.nodeValue.trim(); if(EN_UI[t]) n.nodeValue=n.nodeValue.replace(t,EN_UI[t]); });
+}
 var DAYS = ["Δευτέρα","Τρίτη","Τετάρτη","Πέμπτη","Παρασκευή","Σάββατο","Κυριακή"];
 
 /* ================= State (in-memory) ================= */
@@ -883,7 +901,7 @@ function ingredientList(r, scale){
     var qtyTxt = ing[2]==="τεμ."
       ? (Math.round(qty*10)/10).toString().replace(".",",") + " τεμ."
       : fmt(qty) + " g";
-    html += "<li><span>"+esc(ing[0])+"</span><b>"+qtyTxt+"</b></li>";
+    html += "<li><span>"+esc(ingName(ing[0]))+"</span><b>"+qtyTxt+"</b></li>";
   });
   return html + "</ul>";
 }
@@ -910,7 +928,7 @@ function renderDeck(){
   var meal = MEALS[r.meal];
   deck.innerHTML =
     '<article class="card recipe-card">'
-    + '<div class="recipe-visual '+meal.cls+'"><span class="meal-tag">'+meal.label+'</span><h3>'+esc(r.name)+'</h3></div>'
+    + '<div class="recipe-visual '+meal.cls+'"><span class="meal-tag">'+meal.label+'</span><h3>'+esc(rName(r))+'</h3></div>'
     + '<div class="recipe-body">'
     +   '<div class="recipe-meta">'+tagsHtml(r)+'</div>'
     +   macroLine(r)
@@ -935,7 +953,7 @@ function renderGrid(){
     var meal = MEALS[r.meal];
     var rating = state.ratings[r.id];
     html += '<article class="card mini-card">'
-      + '<div class="mini-visual recipe-visual '+meal.cls+'" style="min-height:96px;padding:14px 16px"><span class="meal-tag">'+meal.label+'</span><h3>'+esc(r.name)+'</h3></div>'
+      + '<div class="mini-visual recipe-visual '+meal.cls+'" style="min-height:96px;padding:14px 16px"><span class="meal-tag">'+meal.label+'</span><h3>'+esc(rName(r))+'</h3></div>'
       + '<div class="mini-body">'
       +   '<div class="mini-macros"><b>'+r.kcal+' kcal</b> · Π '+r.p+'g · Υ '+r.c+'g · Λ '+r.f+'g · '+esc(r.time)+'</div>'
       +   '<div class="recipe-meta" style="margin:0">'+r.tags.map(function(t){return '<span class="tag">'+esc(t)+'</span>';}).join("")+'</div>'
@@ -1074,7 +1092,7 @@ function renderPlan(){
       var s = t.scale;
       html += '<div class="meal-row"><div class="meal-top">'
         + '<span class="meal-label">'+MEALS[slot].label+'</span>'
-        + '<div class="meal-main"><div class="meal-name">'+esc(r.name)+' <span class="portion">μερίδα ×'+fmt1(s)+'</span>'
+        + '<div class="meal-main"><div class="meal-name">'+esc(rName(r))+' <span class="portion">μερίδα ×'+fmt1(s)+'</span>'
         + (state.batch && d>0 && (slot==="lunch"||slot==="dinner") && state.plan[d-1].meals[slot]===day.meals[slot] ? ' <span class="portion">🍱 τάπερ από χθες</span>' : '')
         + '</div>'
         + '<div class="meal-macros">'+fmt(r.kcal*s)+' kcal · Π '+fmt(r.p*s)+'g · Υ '+fmt(r.c*s)+'g · Λ '+fmt(r.f*s)+'g · '+esc(r.time)+'</div></div>'
@@ -1082,7 +1100,7 @@ function renderPlan(){
         + '</div>'
         + '<details><summary>Υλικά με γραμμάρια</summary>'+ingredientList(r, s)+'</details>'
         + (state.household.length>1 ? '<p><b>Μερίδες:</b> εσύ '+fmt(r.kcal*s)+' kcal'+state.household.slice(1).map(function(f,i){return ' · άτομο '+(i+2)+' '+fmt(r.kcal*s*f)+' kcal';}).join('')+' · σύνολο μαγειρέματος ×'+householdFactor().toFixed(1).replace('.',',')+'</p>' : '')
-        + '<details><summary>Παρασκευή & συντήρηση</summary><p>'+esc(r.steps||'Μαγειρεύεις σύμφωνα με τα υλικά, μετράς το λάδι, μοιράζεις σε μερίδες τάπερ.')+'</p><p><b>Συντήρηση:</b> '+esc(r.storage||'Ψυγείο έως 3 ημέρες σε κλειστό τάπερ· κατάψυξη μερίδων για παραπάνω.')+'</p><p style="opacity:.75">Ενδεικτικοί χρόνοι συντήρησης, όχι εγγύηση ασφάλειας τροφίμων. Κρύωσε γρήγορα, βάλε ψυγείο εντός 2 ωρών, έλεγχε πάντα οσμή/υφή και ζέσταινε καλά.</p></details>'
+        + '<details><summary>Παρασκευή & συντήρηση</summary><p>'+esc(LANG==='en' ? (EN_STEPS[r.id]||'') : (r.steps||''))+'</p><p><b>Συντήρηση:</b> '+esc(LANG==='en' ? EN_STORAGE : (r.storage||''))+'</p><p style="opacity:.75">Ενδεικτικοί χρόνοι συντήρησης, όχι εγγύηση ασφάλειας τροφίμων. Κρύωσε γρήγορα, βάλε ψυγείο εντός 2 ωρών, έλεγχε πάντα οσμή/υφή και ζέσταινε καλά.</p></details>'
         + '</div>';
     });
     html += '<div class="actions" style="margin-top:12px"><button type="button" class="btn small" data-shuffle-day="'+d+'">Ανακάτεψε όλη την ημέρα</button></div>'
@@ -1128,7 +1146,7 @@ function planText(){
     lines.push("", DAYS[d] + " — " + fmt(t.kcal) + " kcal (Π " + fmt(t.p) + "g · Υ " + fmt(t.c) + "g · Λ " + fmt(t.f) + "g)");
     slots().forEach(function(slot){
       var r = recipeById(day.meals[slot]);
-      lines.push("• " + MEALS[slot].label + ": " + r.name + " ×" + fmt1(t.scale) + " (" + fmt(r.kcal*t.scale) + " kcal)");
+      lines.push("• " + MEALS[slot].label + ": " + rName(r) + " ×" + fmt1(t.scale) + " (" + fmt(r.kcal*t.scale) + " kcal)");
       lines.push("  Υλικά: " + r.ing.map(function(ing){ return ing[0]+" "+fmt(ing[1]*t.scale*householdFactor())+(ing[2]==="τεμ."?" τεμ.":"g"); }).join(", "));
       if (r.steps) lines.push("  Παρασκευή: " + r.steps);
       if (r.storage) lines.push("  Συντήρηση: " + r.storage);
@@ -1435,9 +1453,15 @@ document.querySelectorAll("[data-goto]").forEach(function(b){
   });
 });
 
+document.getElementById("lang-toggle").addEventListener("click", function(){
+  LANG = LANG==="en" ? "el" : "en";
+  localStorage.setItem("gmp-lang", LANG);
+  location.reload();
+});
 /* Init */
 var hadPlan = loadState();
 renderTarget();
+applyLang();
 renderProgress();
 renderDeck();
 renderGrid();
