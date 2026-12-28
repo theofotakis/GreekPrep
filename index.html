@@ -557,6 +557,7 @@
       <button type="button" class="btn ghost" data-goto="2">← Συνταγές</button>
       <button type="button" class="btn" id="regen-plan">Νέο πλάνο</button>
       <button type="button" class="btn" id="copy-plan">Αντιγραφή πλάνου</button>
+      <button type="button" class="btn" id="copy-link">Αντιγραφή link πλάνου</button>
       <button type="button" class="btn primary" id="to-shopping">Λίστα αγορών →</button>
     </div>
   </section>
@@ -1121,14 +1122,19 @@ function shuffleDay(d){
 function planText(){
   var lines = ["Εβδομαδιαίο πλάνο — Greek Meal Planner (prototype)"];
   if (state.target) lines.push("Στόχος: " + fmt(state.target.kcal) + " kcal · Π " + state.target.protein + "g · Υ " + state.target.carbs + "g · Λ " + state.target.fat + "g");
+  if (state.household.length>1) lines.push("Νοικοκυριό: " + state.household.length + " άτομα, μερίδες ×" + state.household.join(", ×"));
   state.plan.forEach(function(day, d){
     var t = dayTotals(day);
     lines.push("", DAYS[d] + " — " + fmt(t.kcal) + " kcal (Π " + fmt(t.p) + "g · Υ " + fmt(t.c) + "g · Λ " + fmt(t.f) + "g)");
     slots().forEach(function(slot){
       var r = recipeById(day.meals[slot]);
       lines.push("• " + MEALS[slot].label + ": " + r.name + " ×" + fmt1(t.scale) + " (" + fmt(r.kcal*t.scale) + " kcal)");
+      lines.push("  Υλικά: " + r.ing.map(function(ing){ return ing[0]+" "+fmt(ing[1]*t.scale*householdFactor())+(ing[2]==="τεμ."?" τεμ.":"g"); }).join(", "));
+      if (r.steps) lines.push("  Παρασκευή: " + r.steps);
+      if (r.storage) lines.push("  Συντήρηση: " + r.storage);
     });
   });
+  lines.push("", "Ενδεικτικοί χρόνοι συντήρησης, όχι εγγύηση ασφάλειας τροφίμων.");
   return lines.join("\n");
 }
 
@@ -1267,6 +1273,54 @@ function showStep(n){
   window.scrollTo({ top: Math.max(0, top - 4), behavior: "instant" });
 }
 
+/* ================= Persistence: localStorage + link ================= */
+function saveState(){
+  try{
+    localStorage.setItem("gmp-state", JSON.stringify({
+      inputs:{sex:document.querySelector('input[name="sex"]:checked').value,
+        goal:document.querySelector('input[name="goal"]:checked').value,
+        age:$("age").value, height:$("height").value, weight:$("weight").value,
+        activity:$("activity").value, proteinPerKg:$("protein-per-kg").value},
+      snack:state.snack, batch:state.batch, household:state.household,
+      ratings:state.ratings, plan:state.plan
+    }));
+  }catch(e){}
+}
+function planLink(){
+  var data = {plan:state.plan, household:state.household, snack:state.snack, batch:state.batch};
+  return location.origin + location.pathname + "#p=" + btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+}
+function loadState(){
+  var loadedPlan = false;
+  try{
+    var raw = localStorage.getItem("gmp-state");
+    if (raw){
+      var d = JSON.parse(raw);
+      if (d.inputs){
+        document.querySelector('input[name="sex"][value="'+d.inputs.sex+'"]').checked = true;
+        document.querySelector('input[name="goal"][value="'+d.inputs.goal+'"]').checked = true;
+        $("age").value=d.inputs.age; $("height").value=d.inputs.height; $("weight").value=d.inputs.weight;
+        $("activity").value=d.inputs.activity; $("protein-per-kg").value=d.inputs.proteinPerKg;
+      }
+      state.snack = d.snack !== false; state.batch = !!d.batch;
+      $("snack-toggle").setAttribute("aria-pressed", state.snack?"true":"false");
+      $("batch-toggle").setAttribute("aria-pressed", state.batch?"true":"false");
+      if (d.household && d.household.length){ state.household=d.household; $("household-count").value=String(d.household.length); renderHousehold(); state.household=d.household;
+        d.household.slice(1).forEach(function(f,i){ var sel=$("hh-"+(i+2)); if(sel) sel.value=String(f); }); }
+      if (d.ratings) state.ratings = d.ratings;
+      if (d.plan){ state.plan = d.plan; loadedPlan = true; }
+    }
+  }catch(e){}
+  try{
+    if (location.hash.indexOf("#p=")===0){
+      var data = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(3)))));
+      if (data.plan){ state.plan=data.plan; loadedPlan=true; }
+      if (data.household) state.household=data.household;
+      state.snack = data.snack !== false; state.batch = !!data.batch;
+    }
+  }catch(e){}
+  return loadedPlan;
+}
 /* ================= Wiring ================= */
 ["age","height","weight","activity","protein-per-kg"].forEach(function(id){
   $(id).addEventListener("input", renderTarget);
@@ -1337,7 +1391,11 @@ $("regen-plan").addEventListener("click", function(){
   generatePlan(); renderPlan(); toast("Έτοιμο νέο πλάνο.");
 });
 $("copy-plan").addEventListener("click", function(){
-  copyText(planText(), "Το πλάνο αντιγράφηκε.");
+  copyText(planText(), "Το πλάνο αντιγράφηκε με οδηγίες.");
+});
+$("copy-link").addEventListener("click", function(){
+  if (!state.plan) generatePlan();
+  copyText(planLink(), "Το link του πλάνου αντιγράφηκε.");
 });
 $("to-shopping").addEventListener("click", function(){ showStep(4); });
 $("copy-shopping").addEventListener("click", function(){
@@ -1378,10 +1436,14 @@ document.querySelectorAll("[data-goto]").forEach(function(b){
 });
 
 /* Init */
+var hadPlan = loadState();
 renderTarget();
 renderProgress();
 renderDeck();
 renderGrid();
+if (hadPlan && calcTarget()) showStep(3);
+setInterval(saveState, 3000);
+window.addEventListener("beforeunload", saveState);
 </script>
 </body>
 </html>
