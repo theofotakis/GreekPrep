@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 <link rel="icon" href="data:," />
-<title>Greek Meal Planner — prototype</title>
+<title>GreekPrep — prototype</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -584,7 +584,7 @@
 
     <div class="card" id="email-card">
 <h3>Θες update όταν βγει νέα έκδοση;</h3>
-<p>Άσε email, μόνο για updates του Meal Planner. Καμία υποχρέωση, διαγραφή όποτε θες με ένα μήνυμα.</p>
+<p>Άσε email, μόνο για updates του GreekPrep. Καμία υποχρέωση, διαγραφή όποτε θες με ένα μήνυμα.</p>
 <div class="field"><label for="email-input">Email</label>
 <input type="email" id="email-input" placeholder="you@example.com" autocomplete="email"></div>
 <label><input type="checkbox" id="email-consent"> Συμφωνώ να λαμβάνω updates</label>
@@ -1180,7 +1180,7 @@ function shuffleDay(d){
   renderPlan();
 }
 function planText(){
-  var lines = ["Εβδομαδιαίο πλάνο — Greek Meal Planner (prototype)"];
+  var lines = ["Εβδομαδιαίο πλάνο — GreekPrep (prototype)"];
   if (state.target) lines.push("Στόχος: " + fmt(state.target.kcal) + " kcal · " + (LANG==="en"?"P":"Π") + " " + state.target.protein + "g · " + (LANG==="en"?"C":"Υ") + " " + state.target.carbs + "g · " + (LANG==="en"?"F":"Λ") + " " + state.target.fat + "g");
   if (state.household.length>1) lines.push("Νοικοκυριό: " + state.household.length + " άτομα, μερίδες ×" + state.household.join(", ×"));
   state.plan.forEach(function(day, d){
@@ -1309,7 +1309,7 @@ function renderShopProgress(){
 }
 function shoppingText(){
   var items = shoppingItems();
-  var lines = [(LANG==="en"?"Weekly shopping list":"Λίστα αγορών εβδομάδας") + " — Greek Meal Planner (prototype)"];
+  var lines = [(LANG==="en"?"Weekly shopping list":"Λίστα αγορών εβδομάδας") + " — GreekPrep (prototype)"];
   ["meat","dairy","produce","dry"].forEach(function(cat){
     var list = items.filter(function(i){ return i.cat===cat; })
                     .sort(function(a,b){ return b.qty-a.qty; });
