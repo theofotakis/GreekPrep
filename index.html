@@ -1277,7 +1277,7 @@ function renderShopping(){
     var list = items.filter(function(i){ return i.cat===cat; })
                     .sort(function(a,b){ return b.qty-a.qty; });
     if (!list.length) return;
-    html += '<div class="card shop-card"><h3>'+CATS[cat]+'<span>'+list.length+' είδη</span></h3><ul class="shop-list">';
+    html += '<div class="card shop-card" data-cat="'+cat+'"><h3>'+CATS[cat]+'<span>'+list.length+' είδη</span></h3><ul class="shop-list">';
     list.forEach(function(item){
       var checked = state.checked[item.key] ? " checked" : "";
       html += '<li><label><input type="checkbox" data-shop="'+esc(item.key)+'"'+checked+'>'
@@ -1288,8 +1288,11 @@ function renderShopping(){
   $("shop-groups").innerHTML = html;
   var unlocked = false;
   try { unlocked = localStorage.getItem("gmp-unlocked")==="1"; } catch(e){}
-  $("shop-groups").style.filter = unlocked ? "" : "blur(6px)";
-  $("shop-groups").style.pointerEvents = unlocked ? "" : "none";
+  $("shop-groups").querySelectorAll(".shop-card").forEach(function(c){
+    var half = (c.getAttribute("data-cat")==="dairy" || c.getAttribute("data-cat")==="dry");
+    c.style.filter = (!unlocked && half) ? "blur(6px)" : "";
+    c.style.pointerEvents = (!unlocked && half) ? "none" : "";
+  });
   $("shop-gate").style.display = unlocked ? "none" : "block";
   $("copy-shopping").style.display = unlocked ? "" : "none";
   if (!unlocked) $("email-card").scrollIntoView({block:"center"});
