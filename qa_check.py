@@ -58,8 +58,8 @@ for _name in sorted(set(re.findall(r'\["([^"]+)",\d+,"(?:g|τεμ\.)"',s))):
 
 # Test mode must guard every metrics send (owner testing polluted prod numbers)
 for _marker in ('!TEST_MODE && !sessionStorage.getItem("gmp-plan-counted")',
-                'TEST: unlock simulated', 'TEST: feedback simulated',
-                'test-mode-banner', 'gmp-test-unlocked'):
+                'TEST: signup simulated', 'TEST: feedback simulated',
+                'test-mode-banner', 'Θες το πλάνο στο email σου;'):
     if _marker not in s: fails.append(f'test-mode guard missing: {_marker}')
 if s.count('fetch("/api/feedback"') != 3: fails.append('unexpected /api/feedback call count (new unguarded send?)')
 
@@ -89,6 +89,12 @@ if 'runPass(keys,2)' in s: fails.append('client price burst concurrency-2 return
 _prices = (BASE/'functions/api/prices.js').read_text(encoding='utf-8')
 for _marker in ('pkcache:v1:','validateCacheEntry','pkCacheGet(kv','expirationTtl: 86400'):
     if _marker not in _prices: fails.append(f'shared price cache guard missing: {_marker}')
+
+# Email gate reframing (30/12): full list visible, email as favor, no lock.
+for _bad in ('blur(6px)','shop-gate','Ξεκλείδωσε τη λίστα'):
+    if _bad in s: fails.append(f'email lock returned: {_bad}')
+for _marker in ('Η λίστα είναι ήδη πλήρης εδώ','υπενθύμιση Κυριακής','Want the plan in your inbox?','Sunday reminder'):
+    if _marker not in s: fails.append(f'email favor copy missing: {_marker}')
 
 print('FAILS:' if fails else 'QA PASS')
 for f in fails: print(' -',f)
