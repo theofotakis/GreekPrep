@@ -34,8 +34,13 @@ Prototype meal-prep planner: ελληνικές πρωτεϊνικές συντ�
    python3 qa_check.py
    ```
 
-   Αποτυχία QA = δεν γίνεται push.
+   Αποτυχία QA = δεν γίνεται push. Το ίδιο gate είναι και Cloudflare Pages
+   build command (`python3 qa_check.py`), οπότε αποτυχημένο QA μπλοκάρει
+   το deploy σε test και production.
 
-Το παλιό `greek-meal-planner.pages.dev` δείχνει το ίδιο production
-(`main`) για συμβατότητα με παλιά links. Για δοκιμές χρησιμοποιείται
-μόνο το `test.greekprep.pages.dev`.
+Στο Cloudflare Pages, preview deployments επιτρέπονται μόνο από το branch
+`test` στο project `greekprep`. Το παλιό `greek-meal-planner.pages.dev`
+δείχνει το ίδιο production (`main`) για συμβατότητα με παλιά links, με
+τα preview deployments απενεργοποιημένα ώστε να μην μετράει δοκιμές στα
+analytics του. Για δοκιμές χρησιμοποιείται μόνο το
+`test.greekprep.pages.dev`.

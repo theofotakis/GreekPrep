@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Meal Planner QA gate: syntax, i18n leftovers, structure. Run before push."""
-import re, subprocess, sys
-s=open('/home/hatch/workspace/meal-planner-publish/index.html').read()
+import pathlib, re, subprocess, sys
+BASE=pathlib.Path(__file__).resolve().parent
+s=(BASE/'index.html').read_text(encoding='utf-8')
 scripts=re.findall(r'<script>(.*?)</script>',s,re.S)
 open('/tmp/qa-app.js','w').write(scripts[-1])
 r=subprocess.run(['node','--check','/tmp/qa-app.js'],capture_output=True,text=True)
@@ -67,7 +68,7 @@ if s.count('fetch("/api/feedback"') != 3: fails.append('unexpected /api/feedback
 for _marker in ('PREVIEW_HOST', 'endsWith(".greekprep.pages.dev")',
                 'TEST_MODE = PREVIEW_HOST ||'):
     if _marker not in s: fails.append(f'preview-host guard missing: {_marker}')
-_fb = open('/home/hatch/workspace/meal-planner-publish/functions/api/feedback.js').read()
+_fb = (BASE/'functions/api/feedback.js').read_text(encoding='utf-8')
 for _marker in ('CF_PAGES_BRANCH', 'branch !== "main"', 'stored: false',
                 'isPreview(context)'):
     if _marker not in _fb: fails.append(f'feedback preview guard missing: {_marker}')
