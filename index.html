@@ -1489,11 +1489,35 @@ function tryClientLivePrices(d){
           var m = Math.floor(arr.length/2);
           retailers[id] = Math.round((arr.length%2 ? arr[m] : (arr[m-1]+arr[m])/2)*100)/100;
         });
-        if (!vals.length && !Object.keys(retailers).length) return null;
         vals.sort(function(a,b){ return a-b; });
         var mid = Math.floor(vals.length/2);
-        return { key:k, retailers:retailers,
+        var result = { key:k, retailers:retailers,
           price: vals.length ? (vals.length%2 ? vals[mid] : (vals[mid-1]+vals[mid])/2) : null };
+        if (Object.keys(retailers).length) return result;
+        /* Search may omit retailer_prices; product detail has them. One
+           detail call for the first sane product, only when needed. */
+        var first = (data.products||[]).filter(function(p){ return p.id; })[0];
+        if (!first) return (result.price != null) ? result : null;
+        return fetch("https://api.posokanei.gov.gr/products/" + encodeURIComponent(first.id),
+          { headers:{"X-Platform":"flutter-web","X-App-Version":"1.0.0"} })
+          .then(function(r){ if(!r.ok) throw new Error("pkd"); return r.json(); })
+          .then(function(prod){
+            var pr = {};
+            [prod.retailer_prices, prod.retailerPrices, prod.prices].forEach(function(list){
+              if (!Array.isArray(list)) return;
+              list.forEach(function(rp){
+                if (!rp || typeof rp !== "object") return;
+                var id = String(rp.retailer || rp.retailer_id || rp.retailerId || rp.store || "").trim();
+                if (!id) return;
+                var cand = [rp.price_normalized, rp.unit_price, rp.normalized_price, rp.price];
+                for (var t=0;t<cand.length;t++){
+                  if (typeof cand[t] === "number" && cand[t] >= i.lo && cand[t] <= i.hi){
+                    pr[id] = Math.round(cand[t]*100)/100; break; } }
+              });
+            });
+            result.retailers = pr;
+            return (result.price != null || Object.keys(pr).length) ? result : null;
+          }).catch(function(){ return (result.price != null) ? result : null; });
       }).catch(function(){ return null; });
   })).then(function(results){
     var found = {}, foundRetailers = {};
