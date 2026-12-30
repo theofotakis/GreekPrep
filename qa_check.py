@@ -79,8 +79,16 @@ for _marker in ('PLAN_VERSION = 2','planVersion:PLAN_VERSION','d.planVersion!==P
     if _marker not in s: fails.append(f'variety guard missing: {_marker}')
 
 if 'retailers.slice(0,4)' in s: fails.append('retailer list truncated to top-4 (AB hidden)')
-for _marker in ('gmp-pk-cache-v2','runPass(keys,2)','jobCost[b]-jobCost[a]'):
+# Cold-origin comparison regression (30/12): sequential gentle fetching,
+# backoff retries, stale cache, loading coverage, shared KV price cache.
+for _marker in ('gmp-pk-cache-v2','attempt(keys, 0)','jobCost[b]-jobCost[a]',
+                'retryDelays = [10000, 25000, 45000]','pkCacheGet(k,true)',
+                'clientLoading','cacheEntries','if (PREVIEW_HOST || !sharedCacheUploads.length)'):
     if _marker not in s: fails.append(f'price-coverage guard missing: {_marker}')
+if 'runPass(keys,2)' in s: fails.append('client price burst concurrency-2 returned (rate-limit regression)')
+_prices = (BASE/'functions/api/prices.js').read_text(encoding='utf-8')
+for _marker in ('pkcache:v1:','validateCacheEntry','pkCacheGet(kv','expirationTtl: 86400'):
+    if _marker not in _prices: fails.append(f'shared price cache guard missing: {_marker}')
 
 print('FAILS:' if fails else 'QA PASS')
 for f in fails: print(' -',f)
