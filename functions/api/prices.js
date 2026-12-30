@@ -129,7 +129,8 @@ function trimmedMedian(vals){
 
 const RETAILER_NAMES = { sklavenitis:"Σκλαβενίτης", ab_vasilopoulos:"ΑΒ Βασιλόπουλος", lidl:"Lidl",
   my_market:"My Market", masoutis:"Μασούτης", kritikos:"Κρητικός", galaxias:"Γαλαξίας",
-  market_in:"Market In", bazaar:"Bazaar", efresh:"e-fresh", thanopoulos:"Θανόπουλος" };
+  market_in:"Market In", bazaar:"Bazaar", efresh:"e-fresh", thanopoulos:"Θανόπουλος",
+  synka:"ΣΥΝ.ΚΑ", chalkiadakis:"Χαλκιαδάκης", ab:"ΑΒ Βασιλόπουλος" };
 function retailerUnitPrices(prod, lo, hi, factor){
   const out = {};
   const lists = [prod.retailer_prices, prod.retailerPrices, prod.prices].filter(Array.isArray);
