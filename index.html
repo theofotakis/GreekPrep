@@ -314,6 +314,23 @@
   .cost-note{color:var(--muted);font-size:.82rem;margin:6px 0 0}
   .cost-compare{margin-top:10px;font-size:.92rem;line-height:1.55}
   .cost-compare b{color:var(--ink)}
+
+  .cost-options{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  @media(max-width:560px){.cost-options{grid-template-columns:1fr}}
+  .cost-option{border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--surface2)}
+  .cost-option.best{border-color:var(--teal);box-shadow:0 0 0 2px var(--teal-soft,transparent)}
+  .cost-badge{display:inline-block;background:var(--teal);color:#fff;border-radius:99px;padding:2px 10px;font-size:.8rem;font-weight:900;margin-left:6px}
+  .cost-option .co-title{font-weight:900;font-size:.95rem}
+  .cost-option .co-total{font-size:1.35rem;font-weight:900;line-height:1.2}
+  .cost-option .co-sub{color:var(--muted);font-size:.86rem;font-weight:600}
+  .cost-visit{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
+  .cost-visit b{color:var(--ink)}
+  .cost-cat-table{width:100%;border-collapse:collapse;margin-top:12px;font-size:.9rem}
+  .cost-cat-table th,.cost-cat-table td{padding:6px 4px;border-bottom:1px dashed var(--line);text-align:left}
+  .cost-cat-table td:last-child,.cost-cat-table th:last-child{text-align:right;font-weight:800;white-space:nowrap}
+  .cost-coverage{margin-top:10px;font-size:.84rem;color:var(--muted);font-weight:600}
+  .cost-bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:4px}
+  .cost-bar i{display:block;height:100%;background:var(--teal);border-radius:99px}
   .shop-list .price{font-weight:700;color:var(--muted);white-space:nowrap;font-size:.9rem}
 
   /* ---------- Feedback / footer ---------- */
@@ -1580,32 +1597,52 @@ function buildComparison(out){
 }
 function renderComparison(d){
   var el = $("cost-compare"); if (!el) return;
-  var cmp = d.comparison;
-  if (!cmp){ el.innerHTML = ""; return; }
-  var en = LANG==="en";
-  var html = "<div>" + (en?"Cheapest single supermarket: ":"Φθηνότερο καλάθι σε ένα σούπερ μάρκετ: ")
-    + "<b>" + esc(cmp.cheapest.name) + " ≈ " + fmtEUR(cmp.cheapest.total) + "</b></div>";
-  html += "<div>" + cmp.retailers.slice(0,4).map(function(r){
-    return esc(r.name) + " " + fmtEUR(r.total); }).join(" · ") + "</div>";
-  html += "<div>" + (en?"Cheapest by category: ":"Φθηνότερα ανά κατηγορία: ")
-    + Object.keys(cmp.catBest).map(function(c){
-        return CATS[c] + " → " + esc(cmp.catBest[c].name); }).join(" · ") + "</div>";
-  if (cmp.split.length > 1 && cmp.savings > 0.5){
-    html += "<div>" + (en?"Split your shopping: ":"Σπάσε τις αγορές: ")
-      + cmp.split.map(function(g){
-          return "<b>" + esc(g.name) + "</b> (" + g.cats.map(function(c){ return CATS[c]; }).join(", ")
-            + ") " + fmtEUR(g.total); }).join(" + ")
-      + " = <b>" + fmtEUR(cmp.splitTotal) + "</b> — "
-      + (en?"save ≈ ":"εξοικονόμηση ≈ ") + fmtEUR(cmp.savings)
-      + (en?" vs one supermarket.":" έναντι ενός σούπερ μάρκετ.") + "</div>";
-  } else {
-    html += "<div>" + (en?"Splitting across supermarkets does not save enough here — one trip is fine."
-      : "Το σπάσιμο σε πολλά σούπερ μάρκετ δεν εξοικονομεί αρκετά εδώ — μία διαδρομή αρκεί.") + "</div>";
+  var cmp = d.comparison, en = LANG==="en";
+  if (!cmp){
+    el.innerHTML = "<div class=\"cost-coverage\">" + (en
+      ? "Supermarket comparison appears when live PosoKanei prices cover at least half your list — open this page from home/mobile data to load them."
+      : "Η σύγκριση σούπερ μάρκετ εμφανίζεται όταν οι ζωντανές τιμές Πόσο Κάνει καλύπτουν τουλάχιστον τη μισή λίστα — άνοιξε τη σελίδα από σπίτι/κινητό για να φορτώσουν.") + "</div>";
+    return;
   }
-  html += "<div style=\"color:var(--muted);font-size:.85em\">"
-    + (en?"Retailer comparison from live PosoKanei prices for ":"Σύγκριση αλυσίδων από ζωντανές τιμές Πόσο Κάνει για ")
-    + cmp.coveredItems + "/" + cmp.itemCount
-    + (en?" items; the rest use the estimate above.":" είδη· τα υπόλοιπα με την εκτίμηση παραπάνω.") + "</div>";
+  var splitWorth = cmp.split.length > 1 && cmp.savings > 0.5;
+  var pct = Math.round(cmp.coveredItems / cmp.itemCount * 100);
+  var html = "<div class=\"cost-options\">";
+  // Option A: one visit
+  html += "<div class=\"cost-option" + (splitWorth?"":" best") + "\">"
+    + "<div class=\"co-title\">" + (en?"🛒 One visit — cheapest total basket":"🛒 Μία επίσκεψη — φθηνότερο συνολικό καλάθι") + "</div>"
+    + "<div class=\"co-total\">" + esc(cmp.cheapest.name) + " ≈ " + fmtEUR(cmp.cheapest.total) + "</div>"
+    + "<div class=\"co-sub\">" + cmp.retailers.slice(0,4).map(function(r){
+        return esc(r.name) + " " + fmtEUR(r.total); }).join(" · ") + "</div></div>";
+  // Option B: split visits grouped by category
+  html += "<div class=\"cost-option" + (splitWorth?" best":"") + "\">"
+    + "<div class=\"co-title\">" + (en?"🧺 Split visits — cheapest per category":"🧺 Σπασμένες επισκέψεις — φθηνότερα ανά κατηγορία") + "</div>";
+  if (splitWorth){
+    html += "<div class=\"co-total\">≈ " + fmtEUR(cmp.splitTotal) + "<span class=\"cost-badge\">−" + fmtEUR(cmp.savings) + "</span></div>"
+      + "<div class=\"co-sub\">" + (en?"You save ≈ ":"Εξοικονομείς ≈ ") + fmtEUR(cmp.savings)
+      + (en?" vs one supermarket, with ":" έναντι ενός σούπερ μάρκετ, με ") + cmp.split.length
+      + (en?" visits:":" επισκέψεις:") + "</div>"
+      + cmp.split.map(function(g,i){
+          return "<div class=\"cost-visit\"><b>" + (en?"Visit ":"Επίσκεψη ") + (i+1) + ": " + esc(g.name)
+            + " ≈ " + fmtEUR(g.total) + "</b><br><span class=\"co-sub\">"
+            + g.cats.map(function(c){ return CATS[c]; }).join(" · ") + "</span></div>";
+        }).join("");
+  } else {
+    html += "<div class=\"co-sub\">" + (en
+      ? "Splitting does not save enough here (≤ €0.50) — one trip to " + esc(cmp.cheapest.name) + " is fine."
+      : "Το σπάσιμο δεν εξοικονομεί αρκετά εδώ (≤ 0,50 €) — μία διαδρομή στο " + esc(cmp.cheapest.name) + " αρκεί.") + "</div>";
+  }
+  html += "</div></div>";
+  // Category table
+  html += "<table class=\"cost-cat-table\"><tr><th>" + (en?"Category":"Κατηγορία") + "</th><th>"
+    + (en?"Cheapest supermarket":"Φθηνότερο σούπερ μάρκετ") + "</th><th>" + (en?"Cost":"Κόστος") + "</th></tr>"
+    + Object.keys(cmp.catBest).map(function(c){
+        return "<tr><td>" + CATS[c] + "</td><td>" + esc(cmp.catBest[c].name) + "</td><td>"
+          + fmtEUR(cmp.catBest[c].total) + "</td></tr>"; }).join("") + "</table>";
+  html += "<div class=\"cost-coverage\">"
+    + (en?"Live PosoKanei prices for ":"Ζωντανές τιμές Πόσο Κάνει για ")
+    + cmp.coveredItems + "/" + cmp.itemCount + (en?" items (":" είδη (") + pct + "%"
+    + (en?"); the rest use the typical-price estimate.":")· τα υπόλοιπα με εκτίμηση τυπικών τιμών.")
+    + "<div class=\"cost-bar\" role=\"progressbar\" aria-valuenow=\"" + pct + "\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-label=\"" + (en?"Live price coverage":"Κάλυψη ζωντανών τιμών") + "\"><i style=\"width:" + pct + "%\"></i></div></div>";
   el.innerHTML = html;
 }
 /* PosoKanei blocks datacenter IPs, so the server proxy often falls back.
@@ -1748,10 +1785,10 @@ function shoppingText(){
       + (LANG==="en"?" (estimate, source: PosoKanei / typical supermarket prices)":" (εκτίμηση, πηγή: Πόσο Κάνει / τυπικές τιμές σούπερ μάρκετ)"));
     var cmp = priceState.data.comparison;
     if (cmp){
-      lines.push((LANG==="en"?"Cheapest supermarket: ":"Φθηνότερο σούπερ μάρκετ: ")
+      lines.push((LANG==="en"?"One visit (cheapest total): ":"Μία επίσκεψη (φθηνότερο σύνολο): ")
         + cmp.cheapest.name + " ≈ " + fmtEUR(cmp.cheapest.total));
       if (cmp.split.length > 1 && cmp.savings > 0.5)
-        lines.push((LANG==="en"?"Split: ":"Σπάσιμο αγορών: ")
+        lines.push((LANG==="en"?"Split visits: ":"Σπασμένες επισκέψεις: ")
           + cmp.split.map(function(g){ return g.name + " (" + g.cats.map(function(c){ return CATS[c]; }).join(", ") + ") " + fmtEUR(g.total); }).join(" + ")
           + " = " + fmtEUR(cmp.splitTotal) + " (−" + fmtEUR(cmp.savings) + ")");
     }
