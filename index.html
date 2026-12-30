@@ -1036,9 +1036,13 @@ function poolFor(slot){
   var neutral = RECIPES.filter(function(r){ return suitable(r,slot) && state.ratings[r.id]!=="like" && state.ratings[r.id]!=="dislike"; });
   var usedNeutral = false;
   var pool = liked.slice();
-  if (pool.length < 3 && neutral.length){
-    pool = pool.concat(neutral);
-    usedNeutral = liked.length < 3;
+  // Hard variety cap needs enough distinct recipes: mains cap 2/week over 14 slots
+  // requires >=7 distinct mains; lights cap 3 over 14 slots requires >=5.
+  // Top up with neutrals (never disliked) so the cap is mathematically possible.
+  var minPool = (slot==="lunch" || slot==="dinner") ? 7 : 5;
+  if (pool.length < minPool && neutral.length){
+    pool = pool.concat(neutral.slice(0, minPool - pool.length));
+    usedNeutral = true;
   }
   if (!pool.length){ // όλα dislike: πάρε ό,τι υπάρχει για το γεύμα
     pool = RECIPES.filter(function(r){ return suitable(r,slot); });
@@ -1057,7 +1061,7 @@ function pickSequence(pool, days){
   }
   return seq;
 }
-function generatePlan(){
+function generatePlan(attempt){
   if (!state.target) calcTarget();
   var noteParts = [];
   var perSlot = {};
@@ -1082,6 +1086,10 @@ function generatePlan(){
       : "Συμπληρώσαμε με ουδέτερες συνταγές στα γεύματα: " + noteParts.join(", ") + " — γιατί οι αγαπημένες σου εκεί ήταν λίγες. Γύρνα στις συνταγές και δώσε μερικά ακόμη «Μου αρέσει» για πιο προσωπικό πλάνο.")
     : "";
   improveMacros();
+  enforceVarietyCap();
+  // Tight light pool can rarely leave a cap violation repair cannot fix in one
+  // swap; regenerate a few times rather than ship a repetitive plan.
+  if(!state.batch && planViolations()>0 && (attempt||0)<8){ generatePlan((attempt||0)+1); return; }
   state.checked = {};
   try{ if(!sessionStorage.getItem("gmp-plan-counted")){ sessionStorage.setItem("gmp-plan-counted","1");
     fetch("/api/feedback",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:"PLAN_COMPLETED"})}).catch(function(){});
@@ -1097,22 +1105,43 @@ function macroError(){
 }
 function varietyPenalty(){
   var pen=0;
-  // total across ALL slots: max 2/week per recipe (adapt only if liked pool too small)
-  var union={}; slots().forEach(function(slot){ poolFor(slot).pool.forEach(function(r){union[r.id]=1;}); });
-  var totalMeals=state.plan.length*slots().length;
-  var allowance=Math.max(2,Math.ceil(totalMeals/Math.max(Object.keys(union).length,1)));
-  var total={};
-  state.plan.forEach(function(day){ slots().forEach(function(slot){ total[day.meals[slot]]=(total[day.meals[slot]]||0)+1; }); });
-  Object.keys(total).forEach(function(id){
-    var rec=recipeById(id);
-    var lightOnly=rec && !suitable(rec,"lunch") && !suitable(rec,"dinner");
-    var allow=lightOnly?Math.max(3,allowance):allowance; // breakfast/snack pool is only ~5 recipes for 14 slots
-    if(total[id]>allow) pen+=(total[id]-allow)*3;
-  });
+  // Separate allowances per slot group. BUG FIXED 30/12: the old global allowance
+  // ceil(28/unionPool) gave 4 when ~7 recipes were liked, so lentils/turkey 4x/week
+  // never triggered the penalty. Mains: hard cap 2/week (14 slots, pool topped up
+  // to >=7 distinct in poolFor; relaxes only if even neutrals cannot reach 7).
+  // Lights: cap 3/week (breakfast/snack pool is only ~5 recipes for 14 slots).
+  var mainUnion={}, lightUnion={};
   slots().forEach(function(slot){
+    var target=(slot==="lunch"||slot==="dinner")?mainUnion:lightUnion;
+    poolFor(slot).pool.forEach(function(r){target[r.id]=1;});
+  });
+  var mainSlots=state.plan.length*slots().filter(function(s){return s==="lunch"||s==="dinner";}).length;
+  var lightSlots=state.plan.length*slots().length-mainSlots;
+  var mainAllow=Math.max(2,Math.ceil(mainSlots/Math.max(Object.keys(mainUnion).length,1)));
+  var lightAllow=Math.max(3,Math.ceil(lightSlots/Math.max(Object.keys(lightUnion).length,1)));
+  // Count per slot GROUP (omelette is breakfast+dinner: breakfast occurrences
+  // count toward light cap, dinner toward main cap — recipe-level counting
+  // made the cap unsatisfiable in tight light pools).
+  var groupTotal={main:{},light:{}};
+  state.plan.forEach(function(day){ slots().forEach(function(slot){
+    var g=(slot==="lunch"||slot==="dinner")?"main":"light";
+    groupTotal[g][day.meals[slot]]=(groupTotal[g][day.meals[slot]]||0)+1;
+  }); });
+  Object.keys(groupTotal.main).forEach(function(id){ if(groupTotal.main[id]>mainAllow) pen+=(groupTotal.main[id]-mainAllow)*3; });
+  Object.keys(groupTotal.light).forEach(function(id){ if(groupTotal.light[id]>lightAllow) pen+=(groupTotal.light[id]-lightAllow)*3; });
+  // Dual-role recipes (omelette breakfast+dinner): total cap 3/week overall.
+  var totalAll={};
+  state.plan.forEach(function(day){ slots().forEach(function(slot){ totalAll[day.meals[slot]]=(totalAll[day.meals[slot]]||0)+1; }); });
+  Object.keys(totalAll).forEach(function(id){ if(totalAll[id]>3) pen+=(totalAll[id]-3)*3; });
+  // Prefer liked recipes: neutrals only fill in where the cap forces variety.
+  state.plan.forEach(function(day){ slots().forEach(function(slot){
+    if(state.ratings[day.meals[slot]]!=="like") pen+=0.03;
+  }); });
+  slots().forEach(function(slot){
+    var slotAllow=(slot==="lunch"||slot==="dinner")?2:3;
     var counts={};
     state.plan.forEach(function(day){ counts[day.meals[slot]]=(counts[day.meals[slot]]||0)+1; });
-    Object.keys(counts).forEach(function(id){ if(counts[id]>2) pen+=(counts[id]-2)*3; });
+    Object.keys(counts).forEach(function(id){ if(counts[id]>slotAllow) pen+=(counts[id]-slotAllow)*3; });
     for(var d=1;d<state.plan.length;d++) if(state.plan[d].meals[slot]===state.plan[d-1].meals[slot]) pen+=3;
   });
   // same recipe on consecutive days in any slot
@@ -1128,6 +1157,71 @@ function varietyPenalty(){
   return pen;
 }
 function planObjective(){ return macroError()+varietyPenalty(); }
+function varietyAllowances(){
+  var mainUnion={}, lightUnion={};
+  slots().forEach(function(slot){
+    var target=(slot==="lunch"||slot==="dinner")?mainUnion:lightUnion;
+    poolFor(slot).pool.forEach(function(r){target[r.id]=1;});
+  });
+  var mainSlots=state.plan.length*slots().filter(function(s){return s==="lunch"||s==="dinner";}).length;
+  var lightSlots=state.plan.length*slots().length-mainSlots;
+  return {
+    main: Math.max(2,Math.ceil(mainSlots/Math.max(Object.keys(mainUnion).length,1))),
+    light: Math.max(3,Math.ceil(lightSlots/Math.max(Object.keys(lightUnion).length,1)))
+  };
+}
+// Deterministic repair: greedy macro optimizer can sit in a local minimum above
+// the cap. Force-replace excess occurrences with the least-used pool recipe
+// (best planObjective among candidates under their own cap) until cap holds.
+function planViolations(){
+  var allow=varietyAllowances(), groupTotal={main:{},light:{}}, totalAll={}, v=0;
+  state.plan.forEach(function(day){ slots().forEach(function(slot){
+    var g=(slot==="lunch"||slot==="dinner")?"main":"light";
+    groupTotal[g][day.meals[slot]]=(groupTotal[g][day.meals[slot]]||0)+1;
+    totalAll[day.meals[slot]]=(totalAll[day.meals[slot]]||0)+1;
+  }); });
+  ["main","light"].forEach(function(g){
+    Object.keys(groupTotal[g]).forEach(function(id){ if(groupTotal[g][id]>allow[g]) v+=groupTotal[g][id]-allow[g]; });
+  });
+  Object.keys(totalAll).forEach(function(id){ if(totalAll[id]>3) v+=totalAll[id]-3; });
+  return v;
+}
+function enforceVarietyCap(){
+  if(state.batch) return; // batch leftovers repeat on purpose
+  for(var guard=0; guard<60; guard++){
+    var allow=varietyAllowances(), groupTotal={main:{},light:{}};
+    state.plan.forEach(function(day){ slots().forEach(function(slot){
+      var g=(slot==="lunch"||slot==="dinner")?"main":"light";
+      groupTotal[g][day.meals[slot]]=(groupTotal[g][day.meals[slot]]||0)+1;
+    }); });
+    var totalAll={};
+    state.plan.forEach(function(day){ slots().forEach(function(slot){ totalAll[day.meals[slot]]=(totalAll[day.meals[slot]]||0)+1; }); });
+    var overId=null, overGroup=null;
+    ["main","light"].forEach(function(g){
+      Object.keys(groupTotal[g]).forEach(function(id){
+        if(groupTotal[g][id]>allow[g] || totalAll[id]>3){ overId=id; overGroup=g; }
+      });
+    });
+    if(!overId) return;
+    var best=null; // {d, slot, id, err}
+    state.plan.forEach(function(day,d){
+      slots().forEach(function(slot){
+        var g=(slot==="lunch"||slot==="dinner")?"main":"light";
+        if(g!==overGroup || day.meals[slot]!==overId) return;
+        poolFor(slot).pool.forEach(function(rec){
+          if(rec.id===overId) return;
+          if((groupTotal[g][rec.id]||0)>=allow[g] || (totalAll[rec.id]||0)>=3) return;
+          var old=day.meals[slot]; day.meals[slot]=rec.id;
+          var err=planObjective();
+          day.meals[slot]=old;
+          if(!best || err<best.err) best={d:d,slot:slot,id:rec.id,err:err};
+        });
+      });
+    });
+    if(!best) return; // no candidate under cap (pool exhausted) — leave as is
+    state.plan[best.d].meals[best.slot]=best.id;
+  }
+}
 function improveMacros(){
   if(!state.target||state.batch) return;
   for(var iter=0;iter<6;iter++){
