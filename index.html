@@ -1459,84 +1459,111 @@ function renderComparison(d){
 /* PosoKanei blocks datacenter IPs, so the server proxy often falls back.
    Retry from the visitor's own browser (residential IP); if CORS or the
    API refuses, silently keep the fallback estimate already shown. */
+function pkNorm(t){ return String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""); }
+function pkMedian(a){ var b=a.slice().sort(function(x,y){return x-y;}); var m=Math.floor(b.length/2);
+  return b.length%2?b[m]:(b[m-1]+b[m])/2; }
+function pkTrimmedMedian(vals){ if(!vals.length) return null; var v=vals;
+  for(var i=0;i<2&&v.length>=4;i++){ var m=pkMedian(v);
+    var t=v.filter(function(x){return x>=m/2.5&&x<=m*2.5;}); if(t.length>=3)v=t; else break; }
+  return Math.round(pkMedian(v)*100)/100; }
+function pkUnitFactor(unit,perPiece){ var u=pkNorm(unit).trim();
+  if(/τεμ|pcs|piece/.test(u)) return perPiece?1:null;
+  if(perPiece) return u===""?1:null;
+  if(u===""||/^(kg|κιλο|κιλα|kilo)/.test(u)||/^(l|lt|λιτρο|λιτρα|litre|liter)/.test(u)) return 1;
+  if(/^(g|γρ|γραμ)/.test(u)||/^(ml|χλστ)/.test(u)) return 1000;
+  return null; }
+function pkCollect(products,i,acc){
+  var STOP={"φιλετο":1,"απαχοσ":1,"light":1,"στραγγιστο":1,"κατεψυγμενεσ":1,"κονσερβα":1,"extra":1,"virgin":1,"ολικησ":1,"ψιχα":1,"νιφαδεσ":1,"τριμμενο":1,"τριμμενη":1,"φρεσκα":1,"σε":1,"με":1,"για":1};
+  var tokens={};
+  (i.qs||[i.q]).forEach(function(t){ pkNorm(t).split(/[^a-zα-ω0-9%]+/).forEach(function(w){
+    if(w.length>=4&&!STOP[w]) tokens[w.slice(0,Math.max(4,w.length-2))]=1; }); });
+  tokens=Object.keys(tokens);
+  (products||[]).forEach(function(p){
+    if(!p||typeof p!=="object") return;
+    var key=String(p.id||p.name||p.title||"");
+    var seenBefore=key&&acc.seen[key]; if(key)acc.seen[key]=1;
+    var factor=pkUnitFactor(p.unit,i.perPiece); if(factor===null) return;
+    var name=pkNorm(p.name||p.title||"");
+    var relevant=!name||tokens.some(function(t){return name.indexOf(t)>=0;});
+    var st=p.price_stats||{}, got=false;
+    var cand=[st.median_unit_price,st.avg_unit_price,st.average_unit_price,st.min_unit_price,st.max_unit_price];
+    for(var c=0;c<cand.length;c++){ if(typeof cand[c]==="number"){ var v=cand[c]*factor;
+      if(v>=i.lo&&v<=i.hi){ if(!seenBefore){acc.vals.push(v); if(relevant)acc.relVals.push(v);} got=true; break; } } }
+    [p.retailer_prices,p.retailerPrices,p.prices].forEach(function(list){
+      if(!Array.isArray(list)) return;
+      list.forEach(function(rp){
+        if(!rp||typeof rp!=="object") return;
+        var id=String(rp.retailer||rp.retailer_id||rp.retailerId||rp.store||"").trim(); if(!id) return;
+        var rc=[rp.price_normalized,rp.unit_price,rp.normalized_price];
+        if(!rc.some(function(x){return typeof x==="number";})) rc=[rp.price];
+        for(var t=0;t<rc.length;t++){ if(typeof rc[t]==="number"){ var rv=rc[t]*factor;
+          if(rv>=i.lo&&rv<=i.hi){ (acc.perRetailer[id]=acc.perRetailer[id]||[]).push(rv);
+            if(relevant)(acc.relPerRetailer[id]=acc.relPerRetailer[id]||[]).push(rv); got=true; break; } } }
+      });
+    });
+    if(got&&p.id&&acc.detailIds.length<6) acc.detailIds.push(p.id);
+  });
+}
+function pkKey(i){ return ((i.qs&&i.qs.length)?i.qs:[i.q]).join("|")+"|"+i.perPiece; }
 function tryClientLivePrices(d){
   var jobs = {};
-  d.items.forEach(function(i){ if (i.q) jobs[i.q+"|"+i.perPiece] = i; });
+  d.items.forEach(function(i){ if (i.q) jobs[pkKey(i)] = i; });
   var keys = Object.keys(jobs);
   if (!keys.length) return;
-  Promise.all(keys.map(function(k){
-    var i = jobs[k];
-    return fetch("https://api.posokanei.gov.gr/products/search", { method:"POST",
-      headers:{"Content-Type":"application/json","X-Platform":"flutter-web","X-App-Version":"1.0.0"},
-      body: JSON.stringify({ title:i.q, page:1, page_size:12, sort_by:"unit_price", sort_order:"asc" }) })
-      .then(function(r){ if(!r.ok) throw new Error("pk"); return r.json(); })
-      .then(function(data){
-        var vals = [], perRetailer = {};
-        (data.products||[]).forEach(function(p){
-          var unit = String(p.unit||"").toLowerCase();
-          var isPiece = /τεμ|pcs|piece/.test(unit);
-          if (i.perPiece !== isPiece) return;
-          if (!i.perPiece && unit && !/^(kg|l|lt)/.test(unit)) return;
-          var v = p.price_stats && p.price_stats.min_unit_price;
-          if (typeof v === "number" && v >= i.lo && v <= i.hi) vals.push(v);
-          [p.retailer_prices, p.retailerPrices, p.prices].forEach(function(list){
-            if (!Array.isArray(list)) return;
-            list.forEach(function(rp){
-              if (!rp || typeof rp !== "object") return;
-              var id = String(rp.retailer || rp.retailer_id || rp.retailerId || rp.store || "").trim();
-              if (!id) return;
-              var cand = [rp.price_normalized, rp.unit_price, rp.normalized_price, rp.price];
-              for (var t=0;t<cand.length;t++){
-                if (typeof cand[t] === "number" && cand[t] >= i.lo && cand[t] <= i.hi){
-                  (perRetailer[id] = perRetailer[id] || []).push(cand[t]); break; } }
-            });
-          });
+  function oneItem(k){
+    var i = jobs[k], terms = ((i.qs&&i.qs.length)?i.qs:[i.q]).slice(0,4);
+    var acc={vals:[],relVals:[],perRetailer:{},relPerRetailer:{},seen:{},detailIds:[]};
+    function searchTerm(idx){
+      if(idx>=terms.length) return Promise.resolve();
+      return fetch("https://api.posokanei.gov.gr/products/search", { method:"POST",
+        headers:{"Content-Type":"application/json","X-Platform":"flutter-web","X-App-Version":"1.0.0"},
+        body: JSON.stringify({ title:terms[idx], page:1, page_size:36 }) })
+        .then(function(r){ if(!r.ok) throw new Error("pk"+r.status); return r.json(); })
+        .then(function(data){
+          pkCollect(data.products,i,acc);
+          var relR=Object.keys(acc.relPerRetailer).length;
+          if(acc.relVals.length>=6&&relR>=3) return;
+          if(acc.relVals.length>=3&&relR>=2) return;
+          return searchTerm(idx+1);
+        }).catch(function(e){
+          if(/pk403|pk429/.test(String(e&&e.message))) return;
+          return searchTerm(idx+1);
         });
-        var retailers = {};
-        Object.keys(perRetailer).forEach(function(id){
-          var arr = perRetailer[id].sort(function(a,b){ return a-b; });
-          var m = Math.floor(arr.length/2);
-          retailers[id] = Math.round((arr.length%2 ? arr[m] : (arr[m-1]+arr[m])/2)*100)/100;
-        });
-        vals.sort(function(a,b){ return a-b; });
-        var mid = Math.floor(vals.length/2);
-        var result = { key:k, retailers:retailers,
-          price: vals.length ? (vals.length%2 ? vals[mid] : (vals[mid-1]+vals[mid])/2) : null };
-        if (Object.keys(retailers).length) return result;
-        /* Search may omit retailer_prices; product detail has them. One
-           detail call for the first sane product, only when needed. */
-        var first = (data.products||[]).filter(function(p){ return p.id; })[0];
-        if (!first) return (result.price != null) ? result : null;
-        return fetch("https://api.posokanei.gov.gr/products/" + encodeURIComponent(first.id),
-          { headers:{"X-Platform":"flutter-web","X-App-Version":"1.0.0"} })
-          .then(function(r){ if(!r.ok) throw new Error("pkd"); return r.json(); })
-          .then(function(prod){
-            var pr = {};
-            [prod.retailer_prices, prod.retailerPrices, prod.prices].forEach(function(list){
-              if (!Array.isArray(list)) return;
-              list.forEach(function(rp){
-                if (!rp || typeof rp !== "object") return;
-                var id = String(rp.retailer || rp.retailer_id || rp.retailerId || rp.store || "").trim();
-                if (!id) return;
-                var cand = [rp.price_normalized, rp.unit_price, rp.normalized_price, rp.price];
-                for (var t=0;t<cand.length;t++){
-                  if (typeof cand[t] === "number" && cand[t] >= i.lo && cand[t] <= i.hi){
-                    pr[id] = Math.round(cand[t]*100)/100; break; } }
-              });
-            });
-            result.retailers = pr;
-            return (result.price != null || Object.keys(pr).length) ? result : null;
-          }).catch(function(){ return (result.price != null) ? result : null; });
-      }).catch(function(){ return null; });
-  })).then(function(results){
+    }
+    function detail(idx){
+      if(idx>=Math.min(3,acc.detailIds.length)||Object.keys(acc.perRetailer).length)
+        return Promise.resolve();
+      return fetch("https://api.posokanei.gov.gr/products/"+encodeURIComponent(acc.detailIds[idx]),
+        { headers:{"X-Platform":"flutter-web","X-App-Version":"1.0.0"} })
+        .then(function(r){ if(!r.ok) throw new Error("pkd"); return r.json(); })
+        .then(function(prod){ pkCollect([prod],i,acc); return detail(idx+1); })
+        .catch(function(){ return detail(idx+1); });
+    }
+    return searchTerm(0).then(function(){ return detail(0); }).then(function(){
+      var useRel=acc.relVals.length>=2;
+      var vals=useRel?acc.relVals:acc.vals;
+      var per=(useRel&&Object.keys(acc.relPerRetailer).length)?acc.relPerRetailer:acc.perRetailer;
+      var retailers={};
+      Object.keys(per).forEach(function(id){ var m=pkTrimmedMedian(per[id]); if(m!=null)retailers[id]=m; });
+      var price=pkTrimmedMedian(vals);
+      return (price!=null||Object.keys(retailers).length)?{key:k,price:price,retailers:retailers}:null;
+    }).catch(function(){ return null; });
+  }
+  var results=[], idx=0;
+  function worker(){
+    if(idx>=keys.length) return Promise.resolve();
+    var k=keys[idx++];
+    return oneItem(k).then(function(r){ if(r)results.push(r); return worker(); });
+  }
+  Promise.all([worker(),worker(),worker()]).then(function(){
     var found = {}, foundRetailers = {};
     results.forEach(function(r){ if (r){ if (r.price != null) found[r.key] = r.price;
       if (r.retailers && Object.keys(r.retailers).length) foundRetailers[r.key] = r.retailers; } });
     if (!Object.keys(found).length && !Object.keys(foundRetailers).length) return;
     var total = 0, byCat = {}, live = 0;
     d.items.forEach(function(i){
-      var p = i.q ? found[i.q+"|"+i.perPiece] : null;
-      if (i.q && foundRetailers[i.q+"|"+i.perPiece]) i.retailers = foundRetailers[i.q+"|"+i.perPiece];
+      var p = i.q ? found[pkKey(i)] : null;
+      if (i.q && foundRetailers[pkKey(i)]) i.retailers = foundRetailers[pkKey(i)];
       if (p != null){ i.unitPrice = Math.round(p*100)/100; i.source = "posokanei";
         i.cost = Math.round((i.perPiece ? p*Math.ceil(i.qty) : p*i.qty/1000)*100)/100; }
       if (i.source === "posokanei") live++;
