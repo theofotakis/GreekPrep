@@ -62,6 +62,11 @@ for _marker in ('!TEST_MODE && !sessionStorage.getItem("gmp-plan-counted")',
     if _marker not in s: fails.append(f'test-mode guard missing: {_marker}')
 if s.count('fetch("/api/feedback"') != 3: fails.append('unexpected /api/feedback call count (new unguarded send?)')
 
+
+# Variety guards: same-day/consecutive violations + saved-plan version (30/12 regression)
+for _marker in ('PLAN_VERSION = 2','planVersion:PLAN_VERSION','d.planVersion!==PLAN_VERSION','function varietySafe'):
+    if _marker not in s: fails.append(f'variety guard missing: {_marker}')
+
 print('FAILS:' if fails else 'QA PASS')
 for f in fails: print(' -',f)
 sys.exit(1 if fails else 0)

@@ -1186,7 +1186,7 @@ function varietyPenalty(){
   // same recipe on consecutive days in any slot
   for(var d=1;d<state.plan.length;d++){
     var prev={}; slots().forEach(function(slot){prev[state.plan[d-1].meals[slot]]=1;});
-    slots().forEach(function(slot){ if(prev[state.plan[d].meals[slot]]) pen+=0.8; });
+    slots().forEach(function(slot){ if(prev[state.plan[d].meals[slot]]) pen+=1.5; });
   }
   state.plan.forEach(function(day){
     var seen={};
@@ -1223,11 +1223,22 @@ function planViolations(){
     Object.keys(groupTotal[g]).forEach(function(id){ if(groupTotal[g][id]>allow[g]) v+=groupTotal[g][id]-allow[g]; });
   });
   Object.keys(totalAll).forEach(function(id){ if(totalAll[id]>3) v+=totalAll[id]-3; });
+  // Same recipe twice in one day / same slot two days running reads as broken
+  // variety even when weekly caps hold (30/12 regression: mince-pasta lunch+dinner).
+  state.plan.forEach(function(day){
+    var seen={};
+    slots().forEach(function(slot){ seen[day.meals[slot]]=(seen[day.meals[slot]]||0)+1; });
+    Object.keys(seen).forEach(function(id){ if(seen[id]>1) v+=seen[id]-1; });
+  });
+  for(var d=1;d<state.plan.length;d++) slots().forEach(function(slot){
+    if(state.plan[d].meals[slot]===state.plan[d-1].meals[slot]) v++;
+  });
   return v;
 }
+var PLAN_VERSION = 2; // bump when variety rules change: stale saved plans regenerate
 function enforceVarietyCap(){
   if(state.batch) return; // batch leftovers repeat on purpose
-  for(var guard=0; guard<60; guard++){
+  for(var guard=0; guard<80; guard++){
     var allow=varietyAllowances(), groupTotal={main:{},light:{}};
     state.plan.forEach(function(day){ slots().forEach(function(slot){
       var g=(slot==="lunch"||slot==="dinner")?"main":"light";
@@ -1235,21 +1246,46 @@ function enforceVarietyCap(){
     }); });
     var totalAll={};
     state.plan.forEach(function(day){ slots().forEach(function(slot){ totalAll[day.meals[slot]]=(totalAll[day.meals[slot]]||0)+1; }); });
-    var overId=null, overGroup=null;
+    var overId=null, overGroup=null, overDay=-1, overSlot=null;
     ["main","light"].forEach(function(g){
       Object.keys(groupTotal[g]).forEach(function(id){
         if(groupTotal[g][id]>allow[g] || totalAll[id]>3){ overId=id; overGroup=g; }
       });
     });
+    if(!overId){ // same-day duplicate: repair the later occurrence
+      state.plan.forEach(function(day,d){
+        var seen={};
+        slots().forEach(function(slot){
+          var id=day.meals[slot];
+          if(seen[id] && !overId){ overId=id; overDay=d; overSlot=slot;
+            overGroup=(slot==="lunch"||slot==="dinner")?"main":"light"; }
+          seen[id]=1;
+        });
+      });
+    }
+    if(!overId){ // consecutive same slot: repair the second day
+      for(var d2=1;d2<state.plan.length && !overId;d2++) slots().forEach(function(slot){
+        if(!overId && state.plan[d2].meals[slot]===state.plan[d2-1].meals[slot]){
+          overId=state.plan[d2].meals[slot]; overDay=d2; overSlot=slot;
+          overGroup=(slot==="lunch"||slot==="dinner")?"main":"light";
+        }
+      });
+    }
     if(!overId) return;
     var best=null; // {d, slot, id, err}
     state.plan.forEach(function(day,d){
       slots().forEach(function(slot){
         var g=(slot==="lunch"||slot==="dinner")?"main":"light";
         if(g!==overGroup || day.meals[slot]!==overId) return;
+        if(overDay>=0 && (d!==overDay || slot!==overSlot)) return;
         poolFor(slot).pool.forEach(function(rec){
           if(rec.id===overId) return;
           if((groupTotal[g][rec.id]||0)>=allow[g] || (totalAll[rec.id]||0)>=3) return;
+          var clash=false;
+          slots().forEach(function(s2){ if(s2!==slot && day.meals[s2]===rec.id) clash=true; });
+          if(d>0 && state.plan[d-1].meals[slot]===rec.id) clash=true;
+          if(d<state.plan.length-1 && state.plan[d+1].meals[slot]===rec.id) clash=true;
+          if(clash) return;
           var old=day.meals[slot]; day.meals[slot]=rec.id;
           var err=planObjective();
           day.meals[slot]=old;
@@ -1359,9 +1395,19 @@ function renderPlan(){
     });
   });
 }
+function varietySafe(d, slot, id){
+  var clash=false;
+  slots().forEach(function(s2){ if(s2!==slot && state.plan[d].meals[s2]===id) clash=true; });
+  if(d>0 && state.plan[d-1].meals[slot]===id) clash=true;
+  if(d<state.plan.length-1 && state.plan[d+1].meals[slot]===id) clash=true;
+  var tot=0; state.plan.forEach(function(day){ slots().forEach(function(s2){ if(day.meals[s2]===id) tot++; }); });
+  return !clash && tot<3;
+}
 function swapMeal(d, slot){
   var current = state.plan[d].meals[slot];
   var pool = poolFor(slot).pool.filter(function(r){ return r.id!==current; });
+  var safe = state.batch ? pool : pool.filter(function(r){ return varietySafe(d,slot,r.id); });
+  if(safe.length) pool = safe;
   if (!pool.length){ toast(LANG==="en"?"No other recipe for this meal in your picks.":(LANG==="en"?"No other recipe for this meal in your picks.":"Δεν υπάρχει άλλη συνταγή για αυτό το γεύμα στις επιλογές σου.")); return; }
   state.plan[d].meals[slot] = shuffle(pool)[0].id;
   state.checked = {};
@@ -1371,6 +1417,8 @@ function shuffleDay(d){
   slots().forEach(function(slot){
     var current = state.plan[d].meals[slot];
     var pool = poolFor(slot).pool.filter(function(r){ return r.id!==current; });
+    var safe = state.batch ? pool : pool.filter(function(r){ return varietySafe(d,slot,r.id); });
+    if(safe.length) pool = safe;
     if (pool.length) state.plan[d].meals[slot] = shuffle(pool)[0].id;
   });
   state.checked = {};
@@ -1825,7 +1873,7 @@ function saveState(){
         age:$("age").value, height:$("height").value, weight:$("weight").value,
         activity:$("activity").value, proteinPerKg:$("protein-per-kg").value},
       snack:state.snack, batch:state.batch, household:state.household,
-      ratings:state.ratings, history:state.history, plan:state.plan
+      ratings:state.ratings, history:state.history, plan:state.plan, planVersion:PLAN_VERSION
     }));
   }catch(e){}
 }
@@ -1853,7 +1901,11 @@ function loadState(){
       if (d.ratings) state.ratings = d.ratings;
       if (Array.isArray(d.history)) state.history = d.history.filter(function(id){ return state.ratings[id]; });
       RECIPES.forEach(function(r){ if (state.ratings[r.id] && state.history.indexOf(r.id)===-1) state.history.push(r.id); });
-      if (d.plan){ state.plan = d.plan; loadedPlan = true; }
+      if (d.plan){ state.plan = d.plan; loadedPlan = true;
+        // Stale saved plan from older variety rules (or one that violates current
+        // rules) must not persist forever after deploys. Batch leftovers exempt.
+        if(!state.batch && (d.planVersion!==PLAN_VERSION || planViolations()>0)){ state.plan=null; loadedPlan=false; }
+      }
     }
   }catch(e){}
   try{
