@@ -813,8 +813,8 @@ var state = {
 
 /* ================= Helpers ================= */
 function $(id){ return document.getElementById(id); }
-function fmt(n){ return Math.round(n).toLocaleString("el-GR"); }
-function fmt1(n){ return n.toFixed(1).replace(".", ","); }
+function fmt(n){ return Math.round(n).toLocaleString(LANG==="en"?"en-US":"el-GR"); }
+function fmt1(n){ return LANG==="en" ? n.toFixed(1) : n.toFixed(1).replace(".", ","); }
 function esc(s){ return String(s).replace(/[&<>"']/g, function(ch){
   return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];
 });}
@@ -1338,21 +1338,24 @@ function shuffleDay(d){
   renderPlan();
 }
 function planText(){
-  var lines = ["Εβδομαδιαίο πλάνο — GreekPrep (prototype)"];
-  if (state.target) lines.push("Στόχος: " + fmt(state.target.kcal) + " kcal · " + (LANG==="en"?"P":"Π") + " " + state.target.protein + "g · " + (LANG==="en"?"C":"Υ") + " " + state.target.carbs + "g · " + (LANG==="en"?"F":"Λ") + " " + state.target.fat + "g");
-  if (state.household.length>1) lines.push("Νοικοκυριό: " + state.household.length + " άτομα, μερίδες ×" + state.household.join(", ×"));
+  var en = LANG==="en";
+  var lines = [en ? "Weekly plan — GreekPrep (prototype)" : "Εβδομαδιαίο πλάνο — GreekPrep (prototype)"];
+  if (state.target) lines.push((en?"Target: ":"Στόχος: ") + fmt(state.target.kcal) + " kcal · " + (en?"P":"Π") + " " + state.target.protein + "g · " + (en?"C":"Υ") + " " + state.target.carbs + "g · " + (en?"F":"Λ") + " " + state.target.fat + "g");
+  if (state.household.length>1) lines.push((en?"Household: ":"Νοικοκυριό: ") + state.household.length + (en?" people, portions ×":" άτομα, μερίδες ×") + state.household.join(", ×"));
   state.plan.forEach(function(day, d){
     var t = dayTotals(day);
-    lines.push("", DAYS[d] + " — " + fmt(t.kcal) + " kcal (Π " + fmt(t.p) + "g · " + (LANG==="en"?"C":"Υ") + " " + fmt(t.c) + "g · " + (LANG==="en"?"F":"Λ") + " " + fmt(t.f) + "g)");
+    lines.push("", DAYS[d] + " — " + fmt(t.kcal) + " kcal (" + (en?"P":"Π") + " " + fmt(t.p) + "g · " + (en?"C":"Υ") + " " + fmt(t.c) + "g · " + (en?"F":"Λ") + " " + fmt(t.f) + "g)");
     slots().forEach(function(slot){
       var r = recipeById(day.meals[slot]);
       lines.push("• " + MEALS[slot].label + ": " + rName(r) + " ×" + fmt1(t.scale) + " (" + fmt(r.kcal*t.scale) + " kcal)");
-      lines.push("  Υλικά: " + r.ing.map(function(ing){ return ing[0]+" "+fmt(ing[1]*t.scale*householdFactor())+(ing[2]==="τεμ."?" τεμ.":"g"); }).join(", "));
-      if (r.steps) lines.push("  Παρασκευή: " + r.steps);
-      if (r.storage) lines.push("  Συντήρηση: " + r.storage);
+      lines.push((en?"  Ingredients: ":"  Υλικά: ") + r.ing.map(function(ing){ return ingName(ing[0])+" "+fmt(ing[1]*t.scale*householdFactor())+(ing[2]==="τεμ."?(en?" pcs":" τεμ."):"g"); }).join(", "));
+      var steps = en && EN_STEPS[r.id] ? EN_STEPS[r.id] : r.steps;
+      if (steps) lines.push((en?"  Preparation: ":"  Παρασκευή: ") + steps);
+      var storage = en ? EN_STORAGE : r.storage;
+      if (storage) lines.push((en?"  Storage: ":"  Συντήρηση: ") + storage);
     });
   });
-  lines.push("", "Ενδεικτικοί χρόνοι συντήρησης, όχι εγγύηση ασφάλειας τροφίμων.");
+  lines.push("", en ? "Storage times are indicative, not a food-safety guarantee." : "Ενδεικτικοί χρόνοι συντήρησης, όχι εγγύηση ασφάλειας τροφίμων.");
   return lines.join("\n");
 }
 
