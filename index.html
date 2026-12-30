@@ -668,16 +668,28 @@
    ing: [όνομα, ποσότητα ανά μερίδα, μονάδα, κατηγορία]
    κατηγορίες: meat=κρέας/ψάρι, dairy=γαλακτοκομικά/αυγά, produce=λαχανικά/φρούτα, dry=ξηρά/άλλα */
 var LANG = localStorage.getItem("gmp-lang") || "el";
-/* Test mode: ?test=1 sticky (localStorage gmp-test), ?test=0 exits.
-   Metrics (PLAN_COMPLETED / EMAIL_SIGNUP / feedback) are NOT sent in test
-   mode, so owner testing does not pollute production numbers. Param is
-   stripped from the URL so a shared link cannot put visitors in test mode. */
+/* Test environment vs production:
+   - Branch `test` deploys to the preview host test.greekprep.pages.dev.
+     Any preview/deployment subdomain (and localhost) is ALWAYS test mode:
+     code changes there never touch production, and metrics
+     (PLAN_COMPLETED / EMAIL_SIGNUP / feedback) are never sent.
+   - Branch `main` is the only production branch
+     (greekprep.pages.dev / greek-meal-planner.pages.dev).
+   - On production, ?test=1 is only an owner-testing switch that turns
+     metrics off (sticky via localStorage gmp-test, ?test=0 exits); it is
+     NOT a staging environment. The param is stripped from the URL so a
+     shared link cannot put visitors in test mode. */
 var TEST_MODE = false;
+var PREVIEW_HOST = false;
 try{
+  var _host = location.hostname.toLowerCase();
+  PREVIEW_HOST = _host === "localhost" || _host === "127.0.0.1" ||
+    (_host.endsWith(".greekprep.pages.dev") && _host !== "greekprep.pages.dev") ||
+    (_host.endsWith(".greek-meal-planner.pages.dev") && _host !== "greek-meal-planner.pages.dev");
   var _tp = new URLSearchParams(location.search).get("test");
   if (_tp === "1") localStorage.setItem("gmp-test","1");
-  if (_tp === "0"){ localStorage.removeItem("gmp-test"); localStorage.removeItem("gmp-test-unlocked"); }
-  TEST_MODE = localStorage.getItem("gmp-test") === "1";
+  if (_tp === "0" && !PREVIEW_HOST){ localStorage.removeItem("gmp-test"); localStorage.removeItem("gmp-test-unlocked"); }
+  TEST_MODE = PREVIEW_HOST || localStorage.getItem("gmp-test") === "1";
   if (_tp !== null) history.replaceState({}, document.title, location.pathname + location.hash);
 }catch(e){}
 if (TEST_MODE){
@@ -685,8 +697,10 @@ if (TEST_MODE){
   var _tb = document.createElement("div");
   _tb.id = "test-mode-banner";
   _tb.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:9999;background:#b00020;color:#fff;font-weight:700;text-align:center;padding:10px 12px;font-size:.95rem";
-  _tb.innerHTML = (LANG==="en" ? "TEST MODE — metrics off, nothing is sent. " : "TEST MODE — metrics κλειστά, τίποτα δεν στέλνεται. ")
-    + '<a href="?test=0" style="color:#fff;text-decoration:underline">' + (LANG==="en" ? "Exit test mode" : "Έξοδος από test") + "</a>";
+  _tb.innerHTML = PREVIEW_HOST
+    ? (LANG==="en" ? "TEST ENVIRONMENT — not production, metrics off, nothing is sent." : "TEST ΠΕΡΙΒΑΛΛΟΝ — όχι production, metrics κλειστά, τίποτα δεν στέλνεται.")
+    : (LANG==="en" ? "TEST MODE — metrics off, nothing is sent. " : "TEST MODE — metrics κλειστά, τίποτα δεν στέλνεται. ")
+      + '<a href="?test=0" style="color:#fff;text-decoration:underline">' + (LANG==="en" ? "Exit test mode" : "Έξοδος από test") + "</a>";
   document.body.appendChild(_tb);
   document.body.style.paddingBottom = "52px";
 }
@@ -1649,9 +1663,15 @@ function renderComparison(d){
   var cmp = d.comparison, en = LANG==="en";
   if (!cmp){
     var cov = d.items.filter(function(i){ return i.retailers && Object.keys(i.retailers).length; }).length;
+    if (d.clientLoading){
+      el.innerHTML = "<div class=\"cost-coverage\">" + (en
+        ? "Loading live PosoKanei prices… coverage " + cov + "/" + d.items.length + ". Supermarket comparison appears at half the list."
+        : "Φορτώνουν ζωντανές τιμές Πόσο Κάνει… κάλυψη " + cov + "/" + d.items.length + ". Η σύγκριση σούπερ μάρκετ εμφανίζεται στη μισή λίστα.") + "</div>";
+      return;
+    }
     el.innerHTML = "<div class=\"cost-coverage\">" + (en
-      ? "Supermarket comparison appears when live PosoKanei prices cover at least half your list (now " + cov + "/" + d.items.length + ") — open this page from home/mobile data to load them."
-      : "Η σύγκριση σούπερ μάρκετ εμφανίζεται όταν οι ζωντανές τιμές Πόσο Κάνει καλύπτουν τουλάχιστον τη μισή λίστα (τώρα " + cov + "/" + d.items.length + ") — άνοιξε τη σελίδα από σπίτι/κινητό για να φορτώσουν.") + "</div>";
+      ? "Supermarket comparison appears when live PosoKanei prices cover at least half your list (now " + cov + "/" + d.items.length + ") — PosoKanei may be rate-limiting right now; reopen the shopping list in a few minutes."
+      : "Η σύγκριση σούπερ μάρκετ εμφανίζεται όταν οι ζωντανές τιμές Πόσο Κάνει καλύπτουν τουλάχιστον τη μισή λίστα (τώρα " + cov + "/" + d.items.length + ") — το Πόσο Κάνει μπορεί να περιορίζει αιτήματα αυτή τη στιγμή· ξανάνοιξε τη λίστα αγορών σε λίγα λεπτά.") + "</div>";
     return;
   }
   var splitWorth = cmp.split.length > 1 && cmp.savings > 0.5;
@@ -1745,9 +1765,9 @@ function pkCollect(products,i,acc){
   });
 }
 function pkKey(i){ return ((i.qs&&i.qs.length)?i.qs:[i.q]).join("|")+"|"+i.perPiece; }
-function pkCacheGet(k){
+function pkCacheGet(k, allowStale){
   try{ var c=JSON.parse(localStorage.getItem("gmp-pk-cache-v2")||"{}");
-    var e=c[k]; if(e && Date.now()-e.ts<6*3600*1000) return e; }catch(err){}
+    var e=c[k]; if(e && (allowStale || Date.now()-e.ts<6*3600*1000)) return e; }catch(err){}
   return null;
 }
 function pkCacheSet(k,price,retailers){
@@ -1764,6 +1784,9 @@ function tryClientLivePrices(d){
   var keys = Object.keys(jobs).sort(function(a,b){ return jobCost[b]-jobCost[a]; });
   if (!keys.length) return;
   var rateLimited = false;
+  var sharedCacheUploads = [];
+  d.clientLoading = true;
+  renderComparison(d);
   function applyResult(k, price, retailers){
     var changed=false;
     d.items.forEach(function(i){
@@ -1794,6 +1817,8 @@ function tryClientLivePrices(d){
   function oneItem(k){
     var cached=pkCacheGet(k);
     if (cached){ applyResult(k,cached.price,cached.retailers); return Promise.resolve(true); }
+    var stale=pkCacheGet(k,true);
+    if (stale) applyResult(k,stale.price,stale.retailers);
     var i = jobs[k], terms = ((i.qs&&i.qs.length)?i.qs:[i.q]).slice(0,4);
     var acc={vals:[],relVals:[],perRetailer:{},relPerRetailer:{},seen:{},detailIds:[]};
     function searchTerm(idx){
@@ -1805,7 +1830,7 @@ function tryClientLivePrices(d){
         .then(function(data){
           pkCollect(data.products,i,acc);
           var relR=Object.keys(acc.relPerRetailer).length;
-          if(acc.relVals.length>=3&&relR>=2) return;
+          if(acc.relVals.length>=2&&relR>=2) return;
           return searchTerm(idx+1);
         }).catch(function(e){
           if(/pk403|pk429/.test(String(e&&e.message))){ rateLimited=true; return; }
@@ -1830,27 +1855,53 @@ function tryClientLivePrices(d){
       var price=pkTrimmedMedian(vals);
       if(price==null && !Object.keys(retailers).length) return false;
       pkCacheSet(k,price,retailers);
+      sharedCacheUploads.push({terms:terms, perPiece:!!i.perPiece, price:price, retailers:retailers});
       applyResult(k,price,retailers);
       return Object.keys(retailers).length>0;
     }).catch(function(){ return false; });
   }
-  function runPass(list, concurrency){
+  function uploadSharedCache(){
+    // Production browsers warm the shared server price cache so a cold
+    // origin (new user, test staging) does not start from zero. Test
+    // hosts only read it: nothing is sent from test, per the banner.
+    if (PREVIEW_HOST || !sharedCacheUploads.length) return;
+    var entries = sharedCacheUploads.splice(0, sharedCacheUploads.length);
+    fetch("/api/prices", { method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({ cacheEntries: entries }) }).catch(function(){});
+  }
+  function runPass(list, delayMs){
     var idx=0, failed=[];
     function worker(){
       if(idx>=list.length) return Promise.resolve();
       var k=list[idx++];
-      return oneItem(k).then(function(ok){ if(!ok) failed.push(k); return worker(); });
+      return oneItem(k).then(function(ok){
+        if(!ok) failed.push(k);
+        renderComparison(d);
+        return new Promise(function(res){ setTimeout(res, (delayMs||0) + Math.random()*350); }).then(worker);
+      });
     }
-    var ws=[]; for(var w=0;w<Math.min(concurrency,list.length);w++) ws.push(worker());
-    return Promise.all(ws).then(function(){ return failed; });
+    return worker().then(function(){ uploadSharedCache(); return failed; });
   }
-  // Gentle concurrency (public service); one slower retry pass after a
-  // cool-down if we were rate-limited, only for uncovered items.
-  runPass(keys,2).then(function(failed){
-    if(!failed.length || !rateLimited) return;
-    return new Promise(function(res){ setTimeout(res,15000); })
-      .then(function(){ rateLimited=false; return runPass(failed,1); });
-  });
+  function coveredCount(){
+    return d.items.filter(function(i){ return i.retailers && Object.keys(i.retailers).length; }).length;
+  }
+  // Gentle sequential fetching (public service, cold origins were getting
+  // rate-limited by the old concurrency-2 burst before reaching half-list
+  // coverage), then backoff retries only for uncovered items.
+  var retryDelays = [10000, 25000, 45000];
+  function attempt(list, retryIdx){
+    return runPass(list, retryIdx ? 500 : 250).then(function(failed){
+      var enough = d.comparison && coveredCount() >= Math.ceil(d.items.length*0.7);
+      if (!failed.length || enough || retryIdx >= retryDelays.length){
+        d.clientLoading = false;
+        renderPrices();
+        return;
+      }
+      return new Promise(function(res){ setTimeout(res, retryDelays[retryIdx]); })
+        .then(function(){ rateLimited=false; return attempt(failed, retryIdx+1); });
+    });
+  }
+  attempt(keys, 0);
 }
 function renderShopProgress(){
   var boxes = $("shop-groups").querySelectorAll("[data-shop]");

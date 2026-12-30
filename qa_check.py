@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Meal Planner QA gate: syntax, i18n leftovers, structure. Run before push."""
-import re, subprocess, sys
-s=open('/home/hatch/workspace/meal-planner-publish/index.html').read()
+import pathlib, re, subprocess, sys
+BASE=pathlib.Path(__file__).resolve().parent
+s=(BASE/'index.html').read_text(encoding='utf-8')
 scripts=re.findall(r'<script>(.*?)</script>',s,re.S)
 open('/tmp/qa-app.js','w').write(scripts[-1])
 r=subprocess.run(['node','--check','/tmp/qa-app.js'],capture_output=True,text=True)
@@ -62,14 +63,32 @@ for _marker in ('!TEST_MODE && !sessionStorage.getItem("gmp-plan-counted")',
     if _marker not in s: fails.append(f'test-mode guard missing: {_marker}')
 if s.count('fetch("/api/feedback"') != 3: fails.append('unexpected /api/feedback call count (new unguarded send?)')
 
+# Staging isolation: preview hosts are always test mode in the client, and
+# the feedback function refuses production KV writes/reads off `main`.
+for _marker in ('PREVIEW_HOST', 'endsWith(".greekprep.pages.dev")',
+                'TEST_MODE = PREVIEW_HOST ||'):
+    if _marker not in s: fails.append(f'preview-host guard missing: {_marker}')
+_fb = (BASE/'functions/api/feedback.js').read_text(encoding='utf-8')
+for _marker in ('CF_PAGES_BRANCH', 'branch !== "main"', 'stored: false',
+                'isPreview(context)'):
+    if _marker not in _fb: fails.append(f'feedback preview guard missing: {_marker}')
+
 
 # Variety guards: same-day/consecutive violations + saved-plan version (30/12 regression)
 for _marker in ('PLAN_VERSION = 2','planVersion:PLAN_VERSION','d.planVersion!==PLAN_VERSION','function varietySafe'):
     if _marker not in s: fails.append(f'variety guard missing: {_marker}')
 
 if 'retailers.slice(0,4)' in s: fails.append('retailer list truncated to top-4 (AB hidden)')
-for _marker in ('gmp-pk-cache-v2','runPass(keys,2)','jobCost[b]-jobCost[a]'):
+# Cold-origin comparison regression (30/12): sequential gentle fetching,
+# backoff retries, stale cache, loading coverage, shared KV price cache.
+for _marker in ('gmp-pk-cache-v2','attempt(keys, 0)','jobCost[b]-jobCost[a]',
+                'retryDelays = [10000, 25000, 45000]','pkCacheGet(k,true)',
+                'clientLoading','cacheEntries','if (PREVIEW_HOST || !sharedCacheUploads.length)'):
     if _marker not in s: fails.append(f'price-coverage guard missing: {_marker}')
+if 'runPass(keys,2)' in s: fails.append('client price burst concurrency-2 returned (rate-limit regression)')
+_prices = (BASE/'functions/api/prices.js').read_text(encoding='utf-8')
+for _marker in ('pkcache:v1:','validateCacheEntry','pkCacheGet(kv','expirationTtl: 86400'):
+    if _marker not in _prices: fails.append(f'shared price cache guard missing: {_marker}')
 
 print('FAILS:' if fails else 'QA PASS')
 for f in fails: print(' -',f)

@@ -274,9 +274,74 @@ async function liveUnitPrice(terms, lo0, hi0, perPiece) {
   return result;
 }
 
+// Shared price cache in the existing KV namespace (prefix pkcache:).
+// Cold origins (new users, test staging with separate localStorage) were
+// starting from zero retailer coverage and getting rate-limited by
+// PosoKanei before reaching half-list coverage. Successful live fetches
+// (server-side, or production browsers uploading their client results)
+// warm this cache; every origin reads it. No user data is stored, only
+// validated public unit prices per known search term, 24h TTL.
+function pkCacheKey(terms, perPiece){
+  return "pkcache:v1:" + encodeURIComponent(terms.join("|")) + ":" + (perPiece ? "1" : "0");
+}
+async function pkCacheGet(kv, terms, perPiece, lo0, hi0){
+  if (!kv) return null;
+  try {
+    const raw = await kv.get(pkCacheKey(terms, perPiece));
+    if (!raw) return null;
+    const e = JSON.parse(raw);
+    if (!e || Date.now() - e.ts > 24*3600*1000) return null;
+    // Re-validate on read too: a poisoned/legacy entry must not surface.
+    const [lo, hi] = effBounds(lo0, hi0);
+    const price = typeof e.price === "number" && e.price >= lo && e.price <= hi ? e.price : null;
+    const retailers = {};
+    if (e.retailers && typeof e.retailers === "object"){
+      for (const [id, v] of Object.entries(e.retailers).slice(0, 20)){
+        if (RETAILER_NAMES[id] && typeof v === "number" && v >= lo && v <= hi) retailers[id] = v;
+      }
+    }
+    if (price === null && !Object.keys(retailers).length) return null;
+    return { price, retailers, cached: true };
+  } catch { return null; }
+}
+async function pkCacheSet(kv, terms, perPiece, price, retailers){
+  if (!kv) return;
+  try {
+    await kv.put(pkCacheKey(terms, perPiece),
+      JSON.stringify({ ts: Date.now(), price, retailers }),
+      { expirationTtl: 86400 });
+  } catch {}
+}
+function validateCacheEntry(entry){
+  if (!entry || !Array.isArray(entry.terms)) return null;
+  const m = Object.values(MAP).find(v => v[0].join("|") === entry.terms.join("|"));
+  if (!m) return null;
+  const [lo, hi] = effBounds(m[2], m[3]);
+  const price = typeof entry.price === "number" && entry.price >= lo && entry.price <= hi
+    ? Math.round(entry.price*100)/100 : null;
+  const retailers = {};
+  if (entry.retailers && typeof entry.retailers === "object"){
+    for (const [id, v] of Object.entries(entry.retailers).slice(0, 20)){
+      if (RETAILER_NAMES[id] && typeof v === "number" && v >= lo && v <= hi)
+        retailers[id] = Math.round(v*100)/100;
+    }
+  }
+  if (price === null && !Object.keys(retailers).length) return null;
+  return { terms: m[0], perPiece: !!entry.perPiece, price, retailers };
+}
+
 export async function onRequestPost(context) {
   let body;
   try { body = await context.request.json(); } catch { return Response.json({ error: "bad json" }, { status: 400 }); }
+  const kv = context.env && context.env.FEEDBACK;
+  if (Array.isArray(body.cacheEntries)){
+    let cached = 0;
+    for (const entry of body.cacheEntries.slice(0, 48)){
+      const v = validateCacheEntry(entry);
+      if (v){ await pkCacheSet(kv, v.terms, v.perPiece, v.price, v.retailers); cached++; }
+    }
+    return Response.json({ ok: true, cached });
+  }
   const items = Array.isArray(body.items) ? body.items.slice(0, 48) : [];
   if (!items.length) return Response.json({ error: "no items" }, { status: 400 });
 
@@ -287,7 +352,13 @@ export async function onRequestPost(context) {
     if (!m) continue;
     const perPiece = it.unit === "τεμ.";
     const key = m[0].join("|") + "|" + perPiece;
-    if (!jobs.has(key)) jobs.set(key, () => liveUnitPrice(m[0], m[2], m[3], perPiece));
+    if (!jobs.has(key)) jobs.set(key, async () => {
+      const hit = await pkCacheGet(kv, m[0], perPiece, m[2], m[3]);
+      if (hit) return hit;
+      const liveRes = await liveUnitPrice(m[0], m[2], m[3], perPiece);
+      if (liveRes) await pkCacheSet(kv, m[0], perPiece, liveRes.price, liveRes.retailers || {});
+      return liveRes;
+    });
   }
   const live = new Map();
   { // small concurrency pool: polite to a public service
