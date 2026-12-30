@@ -310,6 +310,8 @@
   .cost-total{font-size:1.7rem;font-weight:900;line-height:1.15}
   .cost-cats{color:var(--muted);font-weight:600;font-size:.9rem;margin-top:2px}
   .cost-note{color:var(--muted);font-size:.82rem;margin:6px 0 0}
+  .cost-compare{margin-top:10px;font-size:.92rem;line-height:1.55}
+  .cost-compare b{color:var(--ink)}
   .shop-list .price{font-weight:700;color:var(--muted);white-space:nowrap;font-size:.9rem}
 
   /* ---------- Feedback / footer ---------- */
@@ -595,6 +597,7 @@
       <h3>Εκτιμώμενο κόστος εβδομάδας</h3>
       <div class="cost-total" id="cost-total">…</div>
       <div class="cost-cats" id="cost-cats"></div>
+      <div class="cost-compare" id="cost-compare"></div>
       <p class="cost-note" id="cost-note"></p>
     </div>
     <div class="shop-groups" id="shop-groups"></div>
@@ -1363,14 +1366,93 @@ function renderPrices(){
     var i = byName[el.getAttribute("data-price")];
     if (i) el.textContent = "≈ " + fmtEUR(i.cost);
   });
-  if (d.source !== "posokanei" && !d.clientTried){ d.clientTried = true; tryClientLivePrices(d); }
+  renderComparison(d);
+  if (!d.clientTried){ d.clientTried = true; tryClientLivePrices(d); }
+}
+var RETAILER_NAMES = { sklavenitis:"Σκλαβενίτης", ab_vasilopoulos:"ΑΒ Βασιλόπουλος", lidl:"Lidl",
+  my_market:"My Market", masoutis:"Μασούτης", kritikos:"Κρητικός", galaxias:"Γαλαξίας",
+  market_in:"Market In", bazaar:"Bazaar", efresh:"e-fresh", thanopoulos:"Θανόπουλος" };
+function buildComparison(out){
+  var retailers = {}, covered = 0;
+  out.forEach(function(i){ var ids = Object.keys(i.retailers||{});
+    if (ids.length) covered++; ids.forEach(function(id){ retailers[id]=true; }); });
+  var ids = Object.keys(retailers);
+  if (covered < Math.ceil(out.length/2) || ids.length < 2) return null;
+  function costAt(i,id){ var up = i.retailers && i.retailers[id];
+    return up == null ? i.cost : (i.perPiece ? up*Math.ceil(i.qty) : up*i.qty/1000); }
+  var cats = ["meat","dairy","produce","dry"].filter(function(c){
+    return out.some(function(i){ return i.cat===c; }); });
+  var totals = ids.map(function(id){ return { id:id, name:RETAILER_NAMES[id]||id,
+    total: Math.round(out.reduce(function(a,i){ return a+costAt(i,id); },0)*100)/100,
+    covered: out.filter(function(i){ return i.retailers && i.retailers[id]!=null; }).length }; })
+    .sort(function(a,b){ return a.total-b.total; });
+  var catBest = {};
+  cats.forEach(function(c){
+    var opts = ids.map(function(id){ return { id:id, name:RETAILER_NAMES[id]||id,
+      total: out.filter(function(i){ return i.cat===c; })
+        .reduce(function(a,i){ return a+costAt(i,id); },0) }; })
+      .sort(function(a,b){ return a.total-b.total; });
+    catBest[c] = { id:opts[0].id, name:opts[0].name, total:Math.round(opts[0].total*100)/100 };
+  });
+  var best = null, combos = Math.pow(ids.length, cats.length);
+  for (var n=0;n<combos;n++){
+    var x=n, assign={}, used={}, total=0;
+    cats.forEach(function(c){ var id=ids[x%ids.length]; x=Math.floor(x/ids.length);
+      assign[c]=id; used[id]=true;
+      total += out.filter(function(i){ return i.cat===c; })
+        .reduce(function(a,i){ return a+costAt(i,id); },0); });
+    if (Object.keys(used).length>3) continue;
+    if (!best || total<best.total) best = { total:total, assign:assign };
+  }
+  var groups = {};
+  cats.forEach(function(c){ var id=best.assign[c];
+    if (!groups[id]) groups[id] = { id:id, name:RETAILER_NAMES[id]||id, cats:[], total:0 };
+    groups[id].cats.push(c);
+    groups[id].total += out.filter(function(i){ return i.cat===c; })
+      .reduce(function(a,i){ return a+costAt(i,id); },0); });
+  var split = Object.keys(groups).map(function(id){ var g=groups[id];
+    g.total = Math.round(g.total*100)/100; return g; }).sort(function(a,b){ return b.total-a.total; });
+  var splitTotal = Math.round(best.total*100)/100;
+  return { retailers:totals, cheapest:totals[0], catBest:catBest, split:split,
+    splitTotal:splitTotal, savings:Math.round((totals[0].total-splitTotal)*100)/100,
+    coveredItems:covered, itemCount:out.length };
+}
+function renderComparison(d){
+  var el = $("cost-compare"); if (!el) return;
+  var cmp = d.comparison;
+  if (!cmp){ el.innerHTML = ""; return; }
+  var en = LANG==="en";
+  var html = "<div>" + (en?"Cheapest single supermarket: ":"Φθηνότερο καλάθι σε ένα σούπερ μάρκετ: ")
+    + "<b>" + esc(cmp.cheapest.name) + " ≈ " + fmtEUR(cmp.cheapest.total) + "</b></div>";
+  html += "<div>" + cmp.retailers.slice(0,4).map(function(r){
+    return esc(r.name) + " " + fmtEUR(r.total); }).join(" · ") + "</div>";
+  html += "<div>" + (en?"Cheapest by category: ":"Φθηνότερα ανά κατηγορία: ")
+    + Object.keys(cmp.catBest).map(function(c){
+        return CATS[c] + " → " + esc(cmp.catBest[c].name); }).join(" · ") + "</div>";
+  if (cmp.split.length > 1 && cmp.savings > 0.5){
+    html += "<div>" + (en?"Split your shopping: ":"Σπάσε τις αγορές: ")
+      + cmp.split.map(function(g){
+          return "<b>" + esc(g.name) + "</b> (" + g.cats.map(function(c){ return CATS[c]; }).join(", ")
+            + ") " + fmtEUR(g.total); }).join(" + ")
+      + " = <b>" + fmtEUR(cmp.splitTotal) + "</b> — "
+      + (en?"save ≈ ":"εξοικονόμηση ≈ ") + fmtEUR(cmp.savings)
+      + (en?" vs one supermarket.":" έναντι ενός σούπερ μάρκετ.") + "</div>";
+  } else {
+    html += "<div>" + (en?"Splitting across supermarkets does not save enough here — one trip is fine."
+      : "Το σπάσιμο σε πολλά σούπερ μάρκετ δεν εξοικονομεί αρκετά εδώ — μία διαδρομή αρκεί.") + "</div>";
+  }
+  html += "<div style=\"color:var(--muted);font-size:.85em\">"
+    + (en?"Retailer comparison from live PosoKanei prices for ":"Σύγκριση αλυσίδων από ζωντανές τιμές Πόσο Κάνει για ")
+    + cmp.coveredItems + "/" + cmp.itemCount
+    + (en?" items; the rest use the estimate above.":" είδη· τα υπόλοιπα με την εκτίμηση παραπάνω.") + "</div>";
+  el.innerHTML = html;
 }
 /* PosoKanei blocks datacenter IPs, so the server proxy often falls back.
    Retry from the visitor's own browser (residential IP); if CORS or the
    API refuses, silently keep the fallback estimate already shown. */
 function tryClientLivePrices(d){
   var jobs = {};
-  d.items.forEach(function(i){ if (i.q && i.source !== "posokanei") jobs[i.q+"|"+i.perPiece] = i; });
+  d.items.forEach(function(i){ if (i.q) jobs[i.q+"|"+i.perPiece] = i; });
   var keys = Object.keys(jobs);
   if (!keys.length) return;
   Promise.all(keys.map(function(k){
@@ -1380,7 +1462,7 @@ function tryClientLivePrices(d){
       body: JSON.stringify({ title:i.q, page:1, page_size:12, sort_by:"unit_price", sort_order:"asc" }) })
       .then(function(r){ if(!r.ok) throw new Error("pk"); return r.json(); })
       .then(function(data){
-        var vals = [];
+        var vals = [], perRetailer = {};
         (data.products||[]).forEach(function(p){
           var unit = String(p.unit||"").toLowerCase();
           var isPiece = /τεμ|pcs|piece/.test(unit);
@@ -1388,25 +1470,47 @@ function tryClientLivePrices(d){
           if (!i.perPiece && unit && !/^(kg|l|lt)/.test(unit)) return;
           var v = p.price_stats && p.price_stats.min_unit_price;
           if (typeof v === "number" && v >= i.lo && v <= i.hi) vals.push(v);
+          [p.retailer_prices, p.retailerPrices, p.prices].forEach(function(list){
+            if (!Array.isArray(list)) return;
+            list.forEach(function(rp){
+              if (!rp || typeof rp !== "object") return;
+              var id = String(rp.retailer || rp.retailer_id || rp.retailerId || rp.store || "").trim();
+              if (!id) return;
+              var cand = [rp.price_normalized, rp.unit_price, rp.normalized_price, rp.price];
+              for (var t=0;t<cand.length;t++){
+                if (typeof cand[t] === "number" && cand[t] >= i.lo && cand[t] <= i.hi){
+                  (perRetailer[id] = perRetailer[id] || []).push(cand[t]); break; } }
+            });
+          });
         });
-        if (!vals.length) return null;
+        var retailers = {};
+        Object.keys(perRetailer).forEach(function(id){
+          var arr = perRetailer[id].sort(function(a,b){ return a-b; });
+          var m = Math.floor(arr.length/2);
+          retailers[id] = Math.round((arr.length%2 ? arr[m] : (arr[m-1]+arr[m])/2)*100)/100;
+        });
+        if (!vals.length && !Object.keys(retailers).length) return null;
         vals.sort(function(a,b){ return a-b; });
         var mid = Math.floor(vals.length/2);
-        return { key:k, price: vals.length%2 ? vals[mid] : (vals[mid-1]+vals[mid])/2 };
+        return { key:k, retailers:retailers,
+          price: vals.length ? (vals.length%2 ? vals[mid] : (vals[mid-1]+vals[mid])/2) : null };
       }).catch(function(){ return null; });
   })).then(function(results){
-    var found = {};
-    results.forEach(function(r){ if (r) found[r.key] = r.price; });
-    if (!Object.keys(found).length) return;
+    var found = {}, foundRetailers = {};
+    results.forEach(function(r){ if (r){ if (r.price != null) found[r.key] = r.price;
+      if (r.retailers && Object.keys(r.retailers).length) foundRetailers[r.key] = r.retailers; } });
+    if (!Object.keys(found).length && !Object.keys(foundRetailers).length) return;
     var total = 0, byCat = {}, live = 0;
     d.items.forEach(function(i){
       var p = i.q ? found[i.q+"|"+i.perPiece] : null;
+      if (i.q && foundRetailers[i.q+"|"+i.perPiece]) i.retailers = foundRetailers[i.q+"|"+i.perPiece];
       if (p != null){ i.unitPrice = Math.round(p*100)/100; i.source = "posokanei";
         i.cost = Math.round((i.perPiece ? p*Math.ceil(i.qty) : p*i.qty/1000)*100)/100; }
       if (i.source === "posokanei") live++;
       total += i.cost; byCat[i.cat] = (byCat[i.cat]||0) + i.cost;
     });
     d.total = Math.round(total*100)/100; d.byCat = byCat;
+    d.comparison = buildComparison(d.items);
     d.source = live === d.items.length ? "posokanei" : "mixed";
     renderPrices();
   });
@@ -1430,6 +1534,15 @@ function shoppingText(){
   if (priceState.data){
     lines.push("", (LANG==="en"?"Estimated cost: ≈ ":"Εκτιμώμενο κόστος: ≈ ") + fmtEUR(priceState.data.total)
       + (LANG==="en"?" (estimate, source: PosoKanei / typical supermarket prices)":" (εκτίμηση, πηγή: Πόσο Κάνει / τυπικές τιμές σούπερ μάρκετ)"));
+    var cmp = priceState.data.comparison;
+    if (cmp){
+      lines.push((LANG==="en"?"Cheapest supermarket: ":"Φθηνότερο σούπερ μάρκετ: ")
+        + cmp.cheapest.name + " ≈ " + fmtEUR(cmp.cheapest.total));
+      if (cmp.split.length > 1 && cmp.savings > 0.5)
+        lines.push((LANG==="en"?"Split: ":"Σπάσιμο αγορών: ")
+          + cmp.split.map(function(g){ return g.name + " (" + g.cats.map(function(c){ return CATS[c]; }).join(", ") + ") " + fmtEUR(g.total); }).join(" + ")
+          + " = " + fmtEUR(cmp.splitTotal) + " (−" + fmtEUR(cmp.savings) + ")");
+    }
   }
   return lines.join("\n");
 }

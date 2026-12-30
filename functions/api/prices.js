@@ -95,13 +95,81 @@ function median(a) {
   return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
 }
 
+const RETAILER_NAMES = { sklavenitis:"Σκλαβενίτης", ab_vasilopoulos:"ΑΒ Βασιλόπουλος", lidl:"Lidl",
+  my_market:"My Market", masoutis:"Μασούτης", kritikos:"Κρητικός", galaxias:"Γαλαξίας",
+  market_in:"Market In", bazaar:"Bazaar", efresh:"e-fresh", thanopoulos:"Θανόπουλος" };
+function retailerUnitPrices(prod, lo, hi){
+  const out = {};
+  const lists = [prod.retailer_prices, prod.retailerPrices, prod.prices].filter(Array.isArray);
+  for (const list of lists) for (const rp of list){
+    if (!rp || typeof rp !== "object") continue;
+    const id = String(rp.retailer || rp.retailer_id || rp.retailerId || rp.store || "").trim();
+    if (!id) continue;
+    const v = [rp.price_normalized, rp.unit_price, rp.normalized_price, rp.price]
+      .find(x => typeof x === "number" && x >= lo && x <= hi);
+    if (v != null) (out[id] = out[id] || []).push(v);
+  }
+  return out;
+}
+// Comparison from per-item retailer unit prices. Missing retailer/item
+// prices fall back to the item's current estimated cost, coverage is
+// reported, and no comparison is invented without live retailer data.
+function buildComparison(out){
+  const retailers = {};
+  let covered = 0;
+  for (const i of out){
+    const ids = Object.keys(i.retailers || {});
+    if (ids.length) covered++;
+    for (const id of ids) retailers[id] = true;
+  }
+  const ids = Object.keys(retailers);
+  if (covered < Math.ceil(out.length/2) || ids.length < 2) return null;
+  const costAt = (i,id) => {
+    const up = i.retailers && i.retailers[id];
+    return up == null ? i.cost : (i.perPiece ? up*Math.ceil(i.qty) : up*i.qty/1000);
+  };
+  const cats = ["meat","dairy","produce","dry"].filter(c=>out.some(i=>i.cat===c));
+  const totals = ids.map(id=>({ id, name: RETAILER_NAMES[id]||id,
+    total: Math.round(out.reduce((a,i)=>a+costAt(i,id),0)*100)/100,
+    covered: out.filter(i=>i.retailers && i.retailers[id]!=null).length }))
+    .sort((a,b)=>a.total-b.total);
+  const catBest = {};
+  for (const c of cats){
+    const opts = ids.map(id=>({ id, name: RETAILER_NAMES[id]||id,
+      total: out.filter(i=>i.cat===c).reduce((a,i)=>a+costAt(i,id),0) })).sort((a,b)=>a.total-b.total);
+    catBest[c] = { id: opts[0].id, name: opts[0].name, total: Math.round(opts[0].total*100)/100 };
+  }
+  // Best split of whole categories across at most 3 supermarkets.
+  let best = null;
+  const combos = Math.pow(ids.length, cats.length);
+  for (let n=0;n<combos;n++){
+    let x=n; const assign={}; const used=new Set(); let total=0;
+    for (const c of cats){ const id=ids[x%ids.length]; x=Math.floor(x/ids.length);
+      assign[c]=id; used.add(id);
+      total += out.filter(i=>i.cat===c).reduce((a,i)=>a+costAt(i,id),0); }
+    if (used.size>3) continue;
+    if (!best || total<best.total) best={ total, assign, stores:[...used] };
+  }
+  const splitGroups = {};
+  for (const c of cats){ const id=best.assign[c];
+    (splitGroups[id]=splitGroups[id]||{id,name:RETAILER_NAMES[id]||id,cats:[],total:0});
+    splitGroups[id].cats.push(c);
+    splitGroups[id].total += out.filter(i=>i.cat===c).reduce((a,i)=>a+costAt(i,id),0); }
+  const split = Object.values(splitGroups).map(g=>({...g,total:Math.round(g.total*100)/100}))
+    .sort((a,b)=>b.total-a.total);
+  const splitTotal = Math.round(best.total*100)/100;
+  return { retailers: totals, cheapest: totals[0], catBest, split, splitTotal,
+    savings: Math.round((totals[0].total-splitTotal)*100)/100,
+    coveredItems: covered, itemCount: out.length };
+}
+
 // Live unit price (EUR/kg, EUR/l or EUR/piece) for one search term, or null.
 async function liveUnitPrice(term, lo, hi, perPiece) {
   const cacheKey = new Request("https://greekprep-prices-cache.local/" +
     encodeURIComponent(term) + (perPiece ? "?pc=1" : ""));
   let cache = null;
-  try { cache = caches.default; const hit = await cache.match(cacheKey); if (hit) return await hit.json(); } catch (e) {}
-  let price = null;
+  try { cache = caches.default; const hit = await cache.match(cacheKey); if (hit) { const c = await hit.json(); return (c && typeof c === "object") ? c : { price: c, retailers: {} }; } } catch (e) {}
+  let price = null; const perRetailer = {};
   try {
     const r = await fetch("https://api.posokanei.gov.gr/products/search", {
       method: "POST", headers: HEADERS,
@@ -117,8 +185,13 @@ async function liveUnitPrice(term, lo, hi, perPiece) {
         if (!perPiece && unit && !/^(kg|l|lt|λίτρο|κιλό)/.test(unit)) continue;
         const v = p.price_stats && p.price_stats.min_unit_price;
         if (typeof v === "number" && v >= lo && v <= hi) vals.push(v);
+        const rp = retailerUnitPrices(p, lo, hi);
+        for (const [id, arr] of Object.entries(rp)) (perRetailer[id] = perRetailer[id] || []).push(...arr);
       }
       if (vals.length) price = Math.round(median(vals) * 100) / 100;
+      const retailers = {};
+      for (const [id, arr] of Object.entries(perRetailer)) retailers[id] = Math.round(median(arr)*100)/100;
+      if (price !== null || Object.keys(retailers).length) price = { price, retailers };
     }
   } catch (e) { price = null; }
   if (cache && price !== null) {
@@ -153,7 +226,8 @@ export async function onRequestPost(context) {
   for (const it of items) {
     const m = MAP[it.name];
     const perPiece = it.unit === "τεμ.";
-    let unitPrice = m ? live.get(m[0] + "|" + perPiece) : null;
+    const liveRes = m ? live.get(m[0] + "|" + perPiece) : null;
+    let unitPrice = liveRes ? liveRes.price : null;
     let source = "posokanei";
     if (unitPrice == null) { unitPrice = m ? m[1] : (CAT_FALLBACK[it.cat] || 4); source = "fallback"; }
     else liveCount++;
@@ -163,7 +237,8 @@ export async function onRequestPost(context) {
     byCat[it.cat] = (byCat[it.cat] || 0) + cost;
     out.push({ name: it.name, cat: it.cat, qty, unitPrice: Math.round(unitPrice * 100) / 100,
                perPiece, cost: Math.round(cost * 100) / 100, source,
-               q: m ? m[0] : null, lo: m ? m[2] : null, hi: m ? m[3] : null });
+               q: m ? m[0] : null, lo: m ? m[2] : null, hi: m ? m[3] : null,
+               retailers: liveRes ? (liveRes.retailers || {}) : {} });
   }
   const round = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v * 100) / 100]));
   return Response.json({
@@ -171,7 +246,7 @@ export async function onRequestPost(context) {
     byCat: round(byCat),
     items: out,
     source: liveCount === 0 ? "fallback" : (liveCount === out.length ? "posokanei" : "mixed"),
-    liveCount, itemCount: out.length,
+    liveCount, itemCount: out.length, comparison: buildComparison(out),
     ts: new Date().toISOString(),
   }, { headers: { "Cache-Control": "private, max-age=300" } });
 }
