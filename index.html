@@ -651,6 +651,28 @@
    ing: [όνομα, ποσότητα ανά μερίδα, μονάδα, κατηγορία]
    κατηγορίες: meat=κρέας/ψάρι, dairy=γαλακτοκομικά/αυγά, produce=λαχανικά/φρούτα, dry=ξηρά/άλλα */
 var LANG = localStorage.getItem("gmp-lang") || "el";
+/* Test mode: ?test=1 sticky (localStorage gmp-test), ?test=0 exits.
+   Metrics (PLAN_COMPLETED / EMAIL_SIGNUP / feedback) are NOT sent in test
+   mode, so owner testing does not pollute production numbers. Param is
+   stripped from the URL so a shared link cannot put visitors in test mode. */
+var TEST_MODE = false;
+try{
+  var _tp = new URLSearchParams(location.search).get("test");
+  if (_tp === "1") localStorage.setItem("gmp-test","1");
+  if (_tp === "0"){ localStorage.removeItem("gmp-test"); localStorage.removeItem("gmp-test-unlocked"); }
+  TEST_MODE = localStorage.getItem("gmp-test") === "1";
+  if (_tp !== null) history.replaceState({}, document.title, location.pathname + location.hash);
+}catch(e){}
+if (TEST_MODE){
+  document.title = "[TEST] " + document.title;
+  var _tb = document.createElement("div");
+  _tb.id = "test-mode-banner";
+  _tb.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:9999;background:#b00020;color:#fff;font-weight:700;text-align:center;padding:10px 12px;font-size:.95rem";
+  _tb.innerHTML = (LANG==="en" ? "TEST MODE — metrics off, nothing is sent. " : "TEST MODE — metrics κλειστά, τίποτα δεν στέλνεται. ")
+    + '<a href="?test=0" style="color:#fff;text-decoration:underline">' + (LANG==="en" ? "Exit test mode" : "Έξοδος από test") + "</a>";
+  document.body.appendChild(_tb);
+  document.body.style.paddingBottom = "52px";
+}
 var MEALS = {
   breakfast:{label:(typeof LANG!=="undefined"&&LANG==="en"?"Breakfast":"Πρωινό"), cls:"v-breakfast"},
   lunch:{label:(typeof LANG!=="undefined"&&LANG==="en"?"Lunch":"Μεσημεριανό"), cls:"v-lunch"},
@@ -1091,7 +1113,7 @@ function generatePlan(attempt){
   // swap; regenerate a few times rather than ship a repetitive plan.
   if(!state.batch && planViolations()>0 && (attempt||0)<8){ generatePlan((attempt||0)+1); return; }
   state.checked = {};
-  try{ if(!sessionStorage.getItem("gmp-plan-counted")){ sessionStorage.setItem("gmp-plan-counted","1");
+  try{ if(!TEST_MODE && !sessionStorage.getItem("gmp-plan-counted")){ sessionStorage.setItem("gmp-plan-counted","1");
     fetch("/api/feedback",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:"PLAN_COMPLETED"})}).catch(function(){});
   }}catch(e){}
 }
@@ -1447,7 +1469,7 @@ function renderShopping(){
   });
   $("shop-groups").innerHTML = html;
   var unlocked = false;
-  try { unlocked = localStorage.getItem("gmp-unlocked")==="1"; } catch(e){}
+  try { unlocked = localStorage.getItem("gmp-unlocked")==="1" || (TEST_MODE && localStorage.getItem("gmp-test-unlocked")==="1"); } catch(e){}
   $("shop-groups").querySelectorAll(".shop-card").forEach(function(c){
     var half = (c.getAttribute("data-cat")==="dairy" || c.getAttribute("data-cat")==="dry");
     c.style.filter = (!unlocked && half) ? "blur(6px)" : "";
@@ -1912,6 +1934,7 @@ $("copy-shopping").addEventListener("click", function(){
 $("send-feedback").addEventListener("click", function(){
   var text = $("feedback-text").value.trim();
   if (!text){ toast(LANG==="en"?"Write what is missing first.":(LANG==="en"?"Write what is missing first.":"Γράψε πρώτα τι σου λείπει.")); $("feedback-text").focus(); return; }
+  if (TEST_MODE){ $("feedback-thanks").classList.add("show"); toast(LANG==="en"?"TEST: feedback simulated, not sent.":"TEST: σχόλιο προσομοιώθηκε, δεν στάλθηκε."); $("feedback-text").value=""; return; }
   fetch("/api/feedback", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({text:text})})
     .then(function(r){ if(!r.ok) throw new Error("fail"); $("feedback-thanks").classList.add("show"); toast(LANG==="en"?"Thanks for your comment!":(LANG==="en"?"Thanks for your comment!":"Ευχαριστούμε για το σχόλιο!")); $("feedback-text").value=""; })
     .catch(function(){ toast(LANG==="en"?"Not sent — copy it to the thread.":(LANG==="en"?"Not sent — copy it to the thread.":"Δεν στάλθηκε — αντέγραψέ το στο thread.")); });
@@ -1963,6 +1986,7 @@ $("email-submit").addEventListener("click", function(){
   var email = $("email-input").value.trim();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || /(test|example|asdf|qwerty|fake|spam|tempmail|mailinator|guerrillamail|10minutemail|yopmail|throwaway|dispostable|trashmail)/i.test(email) || /^[^@]*@[^@]*\.(test|example|invalid|local)$/i.test(email)){ toast(LANG==="en"?"Enter a real email so we can send your updates.":"Βάλε πραγματικό email για να σου στείλουμε updates."); return; }
   if (!$("email-consent").checked){ toast(LANG==="en"?"Tick consent first.":"Τίκαρε πρώτα τη συγκατάθεση."); return; }
+  if (TEST_MODE){ try{localStorage.setItem("gmp-test-unlocked","1");}catch(e){} $("email-thanks").style.display="block"; $("email-input").value=""; renderShopping(); toast(LANG==="en"?"TEST: unlock simulated, email not sent.":"TEST: ξεκλείδωμα προσομοιώθηκε, email δεν στάλθηκε."); return; }
   fetch("/api/feedback",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:"EMAIL_SIGNUP: "+email})})
     .then(function(r){ if(!r.ok) throw new Error("fail"); try{localStorage.setItem("gmp-unlocked","1");}catch(e){} $("email-thanks").style.display="block"; $("email-input").value=""; renderShopping(); toast(LANG==="en"?"Shopping list unlocked. Thanks!":"Η λίστα ξεκλειδώθηκε. Ευχαριστούμε!"); })
     .catch(function(){ toast(LANG==="en"?"Not sent, try again.":"Δεν στάλθηκε, δοκίμασε ξανά."); });

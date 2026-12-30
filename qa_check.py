@@ -54,6 +54,14 @@ for _name in sorted(set(re.findall(r'\["([^"]+)",\d+,"(?:g|τεμ\.)"',s))):
     if _name not in _en_ing and re.search(r'[Α-Ωα-ω]',_name):
         fails.append(f'ingredient missing EN_ING: {_name}')
 
+
+# Test mode must guard every metrics send (owner testing polluted prod numbers)
+for _marker in ('!TEST_MODE && !sessionStorage.getItem("gmp-plan-counted")',
+                'TEST: unlock simulated', 'TEST: feedback simulated',
+                'test-mode-banner', 'gmp-test-unlocked'):
+    if _marker not in s: fails.append(f'test-mode guard missing: {_marker}')
+if s.count('fetch("/api/feedback"') != 3: fails.append('unexpected /api/feedback call count (new unguarded send?)')
+
 print('FAILS:' if fails else 'QA PASS')
 for f in fails: print(' -',f)
 sys.exit(1 if fails else 0)
