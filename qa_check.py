@@ -62,6 +62,16 @@ for _marker in ('!TEST_MODE && !sessionStorage.getItem("gmp-plan-counted")',
     if _marker not in s: fails.append(f'test-mode guard missing: {_marker}')
 if s.count('fetch("/api/feedback"') != 3: fails.append('unexpected /api/feedback call count (new unguarded send?)')
 
+# Staging isolation: preview hosts are always test mode in the client, and
+# the feedback function refuses production KV writes/reads off `main`.
+for _marker in ('PREVIEW_HOST', 'endsWith(".greekprep.pages.dev")',
+                'TEST_MODE = PREVIEW_HOST ||'):
+    if _marker not in s: fails.append(f'preview-host guard missing: {_marker}')
+_fb = open('/home/hatch/workspace/meal-planner-publish/functions/api/feedback.js').read()
+for _marker in ('CF_PAGES_BRANCH', 'branch !== "main"', 'stored: false',
+                'isPreview(context)'):
+    if _marker not in _fb: fails.append(f'feedback preview guard missing: {_marker}')
+
 
 # Variety guards: same-day/consecutive violations + saved-plan version (30/12 regression)
 for _marker in ('PLAN_VERSION = 2','planVersion:PLAN_VERSION','d.planVersion!==PLAN_VERSION','function varietySafe'):
