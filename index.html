@@ -1363,6 +1363,53 @@ function renderPrices(){
     var i = byName[el.getAttribute("data-price")];
     if (i) el.textContent = "≈ " + fmtEUR(i.cost);
   });
+  if (d.source !== "posokanei" && !d.clientTried){ d.clientTried = true; tryClientLivePrices(d); }
+}
+/* PosoKanei blocks datacenter IPs, so the server proxy often falls back.
+   Retry from the visitor's own browser (residential IP); if CORS or the
+   API refuses, silently keep the fallback estimate already shown. */
+function tryClientLivePrices(d){
+  var jobs = {};
+  d.items.forEach(function(i){ if (i.q && i.source !== "posokanei") jobs[i.q+"|"+i.perPiece] = i; });
+  var keys = Object.keys(jobs);
+  if (!keys.length) return;
+  Promise.all(keys.map(function(k){
+    var i = jobs[k];
+    return fetch("https://api.posokanei.gov.gr/products/search", { method:"POST",
+      headers:{"Content-Type":"application/json","X-Platform":"flutter-web","X-App-Version":"1.0.0"},
+      body: JSON.stringify({ title:i.q, page:1, page_size:12, sort_by:"unit_price", sort_order:"asc" }) })
+      .then(function(r){ if(!r.ok) throw new Error("pk"); return r.json(); })
+      .then(function(data){
+        var vals = [];
+        (data.products||[]).forEach(function(p){
+          var unit = String(p.unit||"").toLowerCase();
+          var isPiece = /τεμ|pcs|piece/.test(unit);
+          if (i.perPiece !== isPiece) return;
+          if (!i.perPiece && unit && !/^(kg|l|lt)/.test(unit)) return;
+          var v = p.price_stats && p.price_stats.min_unit_price;
+          if (typeof v === "number" && v >= i.lo && v <= i.hi) vals.push(v);
+        });
+        if (!vals.length) return null;
+        vals.sort(function(a,b){ return a-b; });
+        var mid = Math.floor(vals.length/2);
+        return { key:k, price: vals.length%2 ? vals[mid] : (vals[mid-1]+vals[mid])/2 };
+      }).catch(function(){ return null; });
+  })).then(function(results){
+    var found = {};
+    results.forEach(function(r){ if (r) found[r.key] = r.price; });
+    if (!Object.keys(found).length) return;
+    var total = 0, byCat = {}, live = 0;
+    d.items.forEach(function(i){
+      var p = i.q ? found[i.q+"|"+i.perPiece] : null;
+      if (p != null){ i.unitPrice = Math.round(p*100)/100; i.source = "posokanei";
+        i.cost = Math.round((i.perPiece ? p*Math.ceil(i.qty) : p*i.qty/1000)*100)/100; }
+      if (i.source === "posokanei") live++;
+      total += i.cost; byCat[i.cat] = (byCat[i.cat]||0) + i.cost;
+    });
+    d.total = Math.round(total*100)/100; d.byCat = byCat;
+    d.source = live === d.items.length ? "posokanei" : "mixed";
+    renderPrices();
+  });
 }
 function renderShopProgress(){
   var boxes = $("shop-groups").querySelectorAll("[data-shop]");

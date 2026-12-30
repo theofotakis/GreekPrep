@@ -161,8 +161,9 @@ export async function onRequestPost(context) {
     const cost = perPiece ? unitPrice * Math.ceil(qty) : unitPrice * qty / 1000;
     total += cost;
     byCat[it.cat] = (byCat[it.cat] || 0) + cost;
-    out.push({ name: it.name, cat: it.cat, unitPrice: Math.round(unitPrice * 100) / 100,
-               perPiece, cost: Math.round(cost * 100) / 100, source });
+    out.push({ name: it.name, cat: it.cat, qty, unitPrice: Math.round(unitPrice * 100) / 100,
+               perPiece, cost: Math.round(cost * 100) / 100, source,
+               q: m ? m[0] : null, lo: m ? m[2] : null, hi: m ? m[3] : null });
   }
   const round = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v * 100) / 100]));
   return Response.json({
