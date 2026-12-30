@@ -1877,7 +1877,7 @@ function tryClientLivePrices(d){
       return oneItem(k).then(function(ok){
         if(!ok) failed.push(k);
         renderComparison(d);
-        return new Promise(function(res){ setTimeout(res, delayMs||0); }).then(worker);
+        return new Promise(function(res){ setTimeout(res, (delayMs||0) + Math.random()*350); }).then(worker);
       });
     }
     return worker().then(function(){ uploadSharedCache(); return failed; });

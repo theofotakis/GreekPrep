@@ -284,14 +284,24 @@ async function liveUnitPrice(terms, lo0, hi0, perPiece) {
 function pkCacheKey(terms, perPiece){
   return "pkcache:v1:" + encodeURIComponent(terms.join("|")) + ":" + (perPiece ? "1" : "0");
 }
-async function pkCacheGet(kv, terms, perPiece){
+async function pkCacheGet(kv, terms, perPiece, lo0, hi0){
   if (!kv) return null;
   try {
     const raw = await kv.get(pkCacheKey(terms, perPiece));
     if (!raw) return null;
     const e = JSON.parse(raw);
     if (!e || Date.now() - e.ts > 24*3600*1000) return null;
-    return { price: e.price ?? null, retailers: e.retailers || {}, cached: true };
+    // Re-validate on read too: a poisoned/legacy entry must not surface.
+    const [lo, hi] = effBounds(lo0, hi0);
+    const price = typeof e.price === "number" && e.price >= lo && e.price <= hi ? e.price : null;
+    const retailers = {};
+    if (e.retailers && typeof e.retailers === "object"){
+      for (const [id, v] of Object.entries(e.retailers).slice(0, 20)){
+        if (RETAILER_NAMES[id] && typeof v === "number" && v >= lo && v <= hi) retailers[id] = v;
+      }
+    }
+    if (price === null && !Object.keys(retailers).length) return null;
+    return { price, retailers, cached: true };
   } catch { return null; }
 }
 async function pkCacheSet(kv, terms, perPiece, price, retailers){
@@ -343,7 +353,7 @@ export async function onRequestPost(context) {
     const perPiece = it.unit === "τεμ.";
     const key = m[0].join("|") + "|" + perPiece;
     if (!jobs.has(key)) jobs.set(key, async () => {
-      const hit = await pkCacheGet(kv, m[0], perPiece);
+      const hit = await pkCacheGet(kv, m[0], perPiece, m[2], m[3]);
       if (hit) return hit;
       const liveRes = await liveUnitPrice(m[0], m[2], m[3], perPiece);
       if (liveRes) await pkCacheSet(kv, m[0], perPiece, liveRes.price, liveRes.retailers || {});
