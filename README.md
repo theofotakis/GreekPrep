@@ -44,3 +44,16 @@ Prototype meal-prep planner: ελληνικές πρωτεϊνικές συντ�
 τα preview deployments απενεργοποιημένα ώστε να μην μετράει δοκιμές στα
 analytics του. Για δοκιμές χρησιμοποιείται μόνο το
 `test.greekprep.pages.dev`.
+
+## De facto διαδικασία feature
+
+Μόλις στηθεί ένα feature στο `test`, περνάει αμέσως από team review
+(Ember code review + Flint QA/regression) και έλεγχο ότι δεν έσπασε κάτι
+που δούλευε πριν. Τα bugs που βρίσκονται διορθώνονται στο `test`,
+προστίθεται regression guard όπου γίνεται, και ξαναελέγχονται. Μόνο με
+καθαρό verdict ενημερώνεται ο ιδιοκτήτης ότι είναι έτοιμο για τελικό
+έλεγχο, με link, τι ελέγχθηκε, ποια bugs διορθώθηκαν και τι δεν
+ελέγχθηκε. Merge στο `main` γίνεται μόνο μετά τον τελικό έλεγχο και
+ρητή έγκρισή του.
+
+Πλήρης διαδικασία και regression checklist: [TESTING.md](TESTING.md)
