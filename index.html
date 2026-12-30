@@ -1647,9 +1647,10 @@ function renderComparison(d){
   var el = $("cost-compare"); if (!el) return;
   var cmp = d.comparison, en = LANG==="en";
   if (!cmp){
+    var cov = d.items.filter(function(i){ return i.retailers && Object.keys(i.retailers).length; }).length;
     el.innerHTML = "<div class=\"cost-coverage\">" + (en
-      ? "Supermarket comparison appears when live PosoKanei prices cover at least half your list — open this page from home/mobile data to load them."
-      : "Η σύγκριση σούπερ μάρκετ εμφανίζεται όταν οι ζωντανές τιμές Πόσο Κάνει καλύπτουν τουλάχιστον τη μισή λίστα — άνοιξε τη σελίδα από σπίτι/κινητό για να φορτώσουν.") + "</div>";
+      ? "Supermarket comparison appears when live PosoKanei prices cover at least half your list (now " + cov + "/" + d.items.length + ") — open this page from home/mobile data to load them."
+      : "Η σύγκριση σούπερ μάρκετ εμφανίζεται όταν οι ζωντανές τιμές Πόσο Κάνει καλύπτουν τουλάχιστον τη μισή λίστα (τώρα " + cov + "/" + d.items.length + ") — άνοιξε τη σελίδα από σπίτι/κινητό για να φορτώσουν.") + "</div>";
     return;
   }
   var splitWorth = cmp.split.length > 1 && cmp.savings > 0.5;
@@ -1742,12 +1743,55 @@ function pkCollect(products,i,acc){
   });
 }
 function pkKey(i){ return ((i.qs&&i.qs.length)?i.qs:[i.q]).join("|")+"|"+i.perPiece; }
+function pkCacheGet(k){
+  try{ var c=JSON.parse(localStorage.getItem("gmp-pk-cache-v1")||"{}");
+    var e=c[k]; if(e && Date.now()-e.ts<6*3600*1000) return e; }catch(err){}
+  return null;
+}
+function pkCacheSet(k,price,retailers){
+  try{ var c=JSON.parse(localStorage.getItem("gmp-pk-cache-v1")||"{}");
+    c[k]={ts:Date.now(),price:price,retailers:retailers};
+    localStorage.setItem("gmp-pk-cache-v1",JSON.stringify(c)); }catch(err){}
+}
 function tryClientLivePrices(d){
-  var jobs = {};
-  d.items.forEach(function(i){ if (i.q) jobs[pkKey(i)] = i; });
-  var keys = Object.keys(jobs);
+  var jobs = {}, jobCost = {};
+  d.items.forEach(function(i){ if (i.q){ var k=pkKey(i); jobs[k]=i;
+    jobCost[k]=Math.max(jobCost[k]||0, i.cost||0); } });
+  // Expensive items first: if PosoKanei rate-limits us mid-list, the
+  // coverage that matters for the total is already in.
+  var keys = Object.keys(jobs).sort(function(a,b){ return jobCost[b]-jobCost[a]; });
   if (!keys.length) return;
+  var rateLimited = false;
+  function applyResult(k, price, retailers){
+    var changed=false;
+    d.items.forEach(function(i){
+      if (!i.q || pkKey(i)!==k) return;
+      // Sanity vs fallback estimate: a live median >2.2x the typical
+      // price is almost certainly a premium/wrong product match.
+      var fb = i.source==="fallback" ? i.unitPrice : null;
+      if (retailers && Object.keys(retailers).length){
+        var rr={}; Object.keys(retailers).forEach(function(id){
+          if (!fb || retailers[id] <= fb*2.2) rr[id]=retailers[id]; });
+        if (Object.keys(rr).length){ i.retailers=rr; changed=true; }
+      }
+      if (price!=null && (!fb || price <= fb*2.2)){
+        i.unitPrice=Math.round(price*100)/100; i.source="posokanei";
+        i.cost=Math.round((i.perPiece?price*Math.ceil(i.qty):price*i.qty/1000)*100)/100;
+        changed=true;
+      }
+    });
+    if (!changed) return;
+    var total=0, byCat={}, live=0;
+    d.items.forEach(function(i){ total+=i.cost; byCat[i.cat]=(byCat[i.cat]||0)+i.cost;
+      if(i.source==="posokanei") live++; });
+    d.total=Math.round(total*100)/100; d.byCat=byCat;
+    d.comparison=buildComparison(d.items);
+    d.source = live===d.items.length ? "posokanei" : "mixed";
+    renderPrices();
+  }
   function oneItem(k){
+    var cached=pkCacheGet(k);
+    if (cached){ applyResult(k,cached.price,cached.retailers); return Promise.resolve(true); }
     var i = jobs[k], terms = ((i.qs&&i.qs.length)?i.qs:[i.q]).slice(0,4);
     var acc={vals:[],relVals:[],perRetailer:{},relPerRetailer:{},seen:{},detailIds:[]};
     function searchTerm(idx){
@@ -1759,11 +1803,10 @@ function tryClientLivePrices(d){
         .then(function(data){
           pkCollect(data.products,i,acc);
           var relR=Object.keys(acc.relPerRetailer).length;
-          if(acc.relVals.length>=6&&relR>=3) return;
           if(acc.relVals.length>=3&&relR>=2) return;
           return searchTerm(idx+1);
         }).catch(function(e){
-          if(/pk403|pk429/.test(String(e&&e.message))) return;
+          if(/pk403|pk429/.test(String(e&&e.message))){ rateLimited=true; return; }
           return searchTerm(idx+1);
         });
     }
@@ -1783,33 +1826,28 @@ function tryClientLivePrices(d){
       var retailers={};
       Object.keys(per).forEach(function(id){ var m=pkTrimmedMedian(per[id]); if(m!=null)retailers[id]=m; });
       var price=pkTrimmedMedian(vals);
-      return (price!=null||Object.keys(retailers).length)?{key:k,price:price,retailers:retailers}:null;
-    }).catch(function(){ return null; });
+      if(price==null && !Object.keys(retailers).length) return false;
+      pkCacheSet(k,price,retailers);
+      applyResult(k,price,retailers);
+      return Object.keys(retailers).length>0;
+    }).catch(function(){ return false; });
   }
-  var results=[], idx=0;
-  function worker(){
-    if(idx>=keys.length) return Promise.resolve();
-    var k=keys[idx++];
-    return oneItem(k).then(function(r){ if(r)results.push(r); return worker(); });
+  function runPass(list, concurrency){
+    var idx=0, failed=[];
+    function worker(){
+      if(idx>=list.length) return Promise.resolve();
+      var k=list[idx++];
+      return oneItem(k).then(function(ok){ if(!ok) failed.push(k); return worker(); });
+    }
+    var ws=[]; for(var w=0;w<Math.min(concurrency,list.length);w++) ws.push(worker());
+    return Promise.all(ws).then(function(){ return failed; });
   }
-  Promise.all([worker(),worker(),worker()]).then(function(){
-    var found = {}, foundRetailers = {};
-    results.forEach(function(r){ if (r){ if (r.price != null) found[r.key] = r.price;
-      if (r.retailers && Object.keys(r.retailers).length) foundRetailers[r.key] = r.retailers; } });
-    if (!Object.keys(found).length && !Object.keys(foundRetailers).length) return;
-    var total = 0, byCat = {}, live = 0;
-    d.items.forEach(function(i){
-      var p = i.q ? found[pkKey(i)] : null;
-      if (i.q && foundRetailers[pkKey(i)]) i.retailers = foundRetailers[pkKey(i)];
-      if (p != null){ i.unitPrice = Math.round(p*100)/100; i.source = "posokanei";
-        i.cost = Math.round((i.perPiece ? p*Math.ceil(i.qty) : p*i.qty/1000)*100)/100; }
-      if (i.source === "posokanei") live++;
-      total += i.cost; byCat[i.cat] = (byCat[i.cat]||0) + i.cost;
-    });
-    d.total = Math.round(total*100)/100; d.byCat = byCat;
-    d.comparison = buildComparison(d.items);
-    d.source = live === d.items.length ? "posokanei" : "mixed";
-    renderPrices();
+  // Gentle concurrency (public service); one slower retry pass after a
+  // cool-down if we were rate-limited, only for uncovered items.
+  runPass(keys,2).then(function(failed){
+    if(!failed.length || !rateLimited) return;
+    return new Promise(function(res){ setTimeout(res,15000); })
+      .then(function(){ rateLimited=false; return runPass(failed,1); });
   });
 }
 function renderShopProgress(){

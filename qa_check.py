@@ -67,6 +67,9 @@ if s.count('fetch("/api/feedback"') != 3: fails.append('unexpected /api/feedback
 for _marker in ('PLAN_VERSION = 2','planVersion:PLAN_VERSION','d.planVersion!==PLAN_VERSION','function varietySafe'):
     if _marker not in s: fails.append(f'variety guard missing: {_marker}')
 
+for _marker in ('gmp-pk-cache-v1','runPass(keys,2)','jobCost[b]-jobCost[a]'):
+    if _marker not in s: fails.append(f'price-coverage guard missing: {_marker}')
+
 print('FAILS:' if fails else 'QA PASS')
 for f in fails: print(' -',f)
 sys.exit(1 if fails else 0)
