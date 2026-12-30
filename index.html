@@ -1095,17 +1095,35 @@ function macroError(){
   var t=state.target;
   return Math.abs(avg.p-t.protein)/Math.max(t.protein,1)+Math.abs(avg.c-t.carbs)/Math.max(t.carbs,1)+Math.abs(avg.f-t.fat)/Math.max(t.fat,1);
 }
+function varietyPenalty(){
+  var pen=0;
+  slots().forEach(function(slot){
+    var poolSize=Math.max(poolFor(slot).pool.length,1);
+    var allowance=Math.max(2,Math.ceil(7/poolSize));
+    var counts={};
+    state.plan.forEach(function(day){ counts[day.meals[slot]]=(counts[day.meals[slot]]||0)+1; });
+    Object.keys(counts).forEach(function(id){ if(counts[id]>allowance) pen+=(counts[id]-allowance)*0.35; });
+    for(var d=1;d<state.plan.length;d++) if(state.plan[d].meals[slot]===state.plan[d-1].meals[slot]) pen+=0.12;
+  });
+  state.plan.forEach(function(day){
+    var seen={};
+    slots().forEach(function(slot){ seen[day.meals[slot]]=(seen[day.meals[slot]]||0)+1; });
+    Object.keys(seen).forEach(function(id){ if(seen[id]>1) pen+=(seen[id]-1)*0.25; });
+  });
+  return pen;
+}
+function planObjective(){ return macroError()+varietyPenalty(); }
 function improveMacros(){
   if(!state.target||state.batch) return;
   for(var iter=0;iter<3;iter++){
     var improved=false;
     state.plan.forEach(function(day){
       slots().forEach(function(slot){
-        var cur=macroError(), bestId=day.meals[slot], bestErr=cur;
+        var cur=planObjective(), bestId=day.meals[slot], bestErr=cur;
         poolFor(slot).pool.forEach(function(rec){ var id=rec.id;
           if(id===day.meals[slot]) return;
           var old=day.meals[slot]; day.meals[slot]=id;
-          var e=macroError();
+          var e=planObjective();
           if(e<bestErr-0.01){bestErr=e;bestId=id;}
           day.meals[slot]=old;
         });
